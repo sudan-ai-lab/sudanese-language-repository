@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from scripts.export_public_splits import split_by_module
+from scripts.import_to_postgres import build_upsert_statements
 from scripts.process_entries import normalize_arabic_text, process_file
 from scripts.query_entries import load_public_entries, search_entries
 from scripts.stats_entries import compute_stats
@@ -130,6 +131,24 @@ class TestSLRTools(unittest.TestCase):
             by_module_and_limit = search_entries(loaded, module="lexicon", limit=1)
             self.assertEqual(len(by_module_and_limit), 1)
             self.assertEqual(by_module_and_limit[0]["id"], "e1")
+
+    def test_build_upsert_statements(self):
+        entries = [
+            {
+                "id": "s-sql-1",
+                "module": "lexicon",
+                "raw_text": "ما بأس",
+                "normalized_text": "ما باس",
+                "translation_text": "It's okay",
+                "access_tier": "public",
+                "pos": "phrase",
+            }
+        ]
+        stmts = build_upsert_statements(entries, table="entries")
+        self.assertEqual(len(stmts), 1)
+        self.assertIn("INSERT INTO entries", stmts[0])
+        self.assertIn("ON CONFLICT (id) DO UPDATE SET", stmts[0])
+        self.assertIn("'{\"pos\": \"phrase\"}'::jsonb", stmts[0])
 
 
 if __name__ == "__main__":
