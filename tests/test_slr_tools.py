@@ -151,5 +151,24 @@ class TestSLRTools(unittest.TestCase):
         self.assertIn("'{\"pos\": \"phrase\"}'::jsonb", stmts[0])
 
 
+    def test_export_to_csv(self):
+        from scripts.export_to_csv import collect_jsonl_records, export_records_to_csv
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            pub = tmp / "public"
+            pub.mkdir()
+            (pub / "sample.jsonl").write_text(
+                "{\"id\":\"csv-1\",\"module\":\"lexicon\",\"raw_text\":\"حَبَّابَك\",\"translation_text\":\"Welcome\",\"language_code\":\"apd\"}\n",
+                encoding="utf-8",
+            )
+            out_csv = tmp / "out.csv"
+            recs = collect_jsonl_records(pub)
+            count = export_records_to_csv(recs, out_csv)
+            self.assertEqual(count, 1)
+            self.assertTrue(out_csv.exists())
+            content = out_csv.read_text(encoding="utf-8-sig")
+            self.assertIn("حَبَّابَك", content)
+
+
 if __name__ == "__main__":
     unittest.main()
