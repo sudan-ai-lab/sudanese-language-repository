@@ -5,6 +5,7 @@ from pathlib import Path
 
 from scripts.export_public_splits import split_by_module
 from scripts.process_entries import normalize_arabic_text, process_file
+from scripts.query_entries import load_public_entries, search_entries
 from scripts.stats_entries import compute_stats
 
 
@@ -78,6 +79,57 @@ class TestSLRTools(unittest.TestCase):
             self.assertTrue((out_dir / "corpus.jsonl").exists())
             self.assertIn("p1", (out_dir / "lexicon.jsonl").read_text(encoding="utf-8"))
             self.assertNotIn("r1", (out_dir / "lexicon.jsonl").read_text(encoding="utf-8"))
+
+    def test_load_public_entries_deduplicates_and_search_entries(self):
+        rec_public_1 = {
+            "id": "e1",
+            "module": "lexicon",
+            "raw_text": "حَبَّابَك",
+            "normalized_text": "حبابك",
+            "dialect_label": "sudanese_arabic",
+            "translation_text": "Welcome",
+            "access_tier": "public",
+        }
+        rec_public_2 = {
+            "id": "e2",
+            "module": "corpus",
+            "raw_text": "الزول طيب",
+            "normalized_text": "الزول طيب",
+            "dialect_label": "sudanese_arabic",
+            "translation_text": "The person is kind",
+            "access_tier": "public",
+        }
+        rec_restricted = {
+            "id": "e3",
+            "module": "lexicon",
+            "raw_text": "سجل خاص",
+            "normalized_text": "سجل خاص",
+            "dialect_label": "sudanese_arabic",
+            "access_tier": "restricted",
+        }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            data_dir = Path(tmpdir)
+            file_a = data_dir / "a.jsonl"
+            file_b = data_dir / "b.jsonl"
+            file_a.write_text(
+                "\n".join(json.dumps(r, ensure_ascii=False) for r in [rec_public_1, rec_restricted]) + "\n",
+                encoding="utf-8",
+            )
+            file_b.write_text(
+                "\n".join(json.dumps(r, ensure_ascii=False) for r in [rec_public_1, rec_public_2]) + "\n",
+                encoding="utf-8",
+            )
+
+            loaded = load_public_entries(data_dir)
+            self.assertEqual([item["id"] for item in loaded], ["e1", "e2"])
+
+            by_query = search_entries(loaded, q="الزول")
+            self.assertEqual([item["id"] for item in by_query], ["e2"])
+
+            by_module_and_limit = search_entries(loaded, module="lexicon", limit=1)
+            self.assertEqual(len(by_module_and_limit), 1)
+            self.assertEqual(by_module_and_limit[0]["id"], "e1")
 
 
 if __name__ == "__main__":
