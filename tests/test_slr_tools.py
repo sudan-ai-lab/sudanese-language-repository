@@ -144,9 +144,9 @@ class TestSLRTools(unittest.TestCase):
                 "pos": "phrase",
             }
         ]
-        stmts = build_upsert_statements(entries, table="entries")
+        stmts = build_upsert_statements(entries, table="linguistic_entries", include_metadata=True)
         self.assertEqual(len(stmts), 1)
-        self.assertIn("INSERT INTO entries", stmts[0])
+        self.assertIn("INSERT INTO linguistic_entries", stmts[0])
         self.assertIn("ON CONFLICT (id) DO UPDATE SET", stmts[0])
         self.assertIn("'{\"pos\": \"phrase\"}'::jsonb", stmts[0])
 

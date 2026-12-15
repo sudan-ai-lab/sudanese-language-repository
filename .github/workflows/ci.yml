@@ -20,3 +20,22 @@ jobs:
 
       - name: Run unit tests
         run: PYTHONPATH=. python3 -m unittest discover -s tests -v
+
+      - name: Validate public JSONL files
+        run: |
+          python3 -c '
+          import json, glob
+          for path in sorted(glob.glob("data/public/*.jsonl")):
+              seen_ids = set()
+              with open(path, encoding="utf-8") as f:
+                  for lineno, line in enumerate(f, 1):
+                      line = line.strip()
+                      if not line:
+                          continue
+                      obj = json.loads(line)
+                      eid = obj.get("id")
+                      assert eid, f"Missing id in {path}:{lineno}"
+                      assert eid not in seen_ids, f"Duplicate id {eid} in {path}:{lineno}"
+                      seen_ids.add(eid)
+              print(f"Validated {path}: {len(seen_ids)} unique entries")
+          '

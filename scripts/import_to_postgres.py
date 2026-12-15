@@ -20,19 +20,22 @@ def _sql_literal(value: Any) -> str:
     return f"'{escaped}'"
 
 
-def build_upsert_statements(entries: list[dict[str, Any]], table: str = "entries") -> list[str]:
+def build_upsert_statements(
+    entries: list[dict[str, Any]],
+    table: str = "linguistic_entries",
+    include_metadata: bool = False,
+) -> list[str]:
     statements: list[str] = []
     for rec in entries:
         entry_id = rec.get("id")
         if not entry_id:
             continue
 
-        known_cols = [
+        known_cols = {
             "id",
             "module",
             "raw_text",
             "normalized_text",
-            "translation_text",
             "language_code",
             "dialect_label",
             "region_label",
@@ -40,8 +43,10 @@ def build_upsert_statements(entries: list[dict[str, Any]], table: str = "entries
             "source_id",
             "license",
             "verification_status",
+            "audio_path",
+            "translation_text",
             "notes",
-        ]
+        }
         extra = {k: v for k, v in rec.items() if k not in known_cols}
 
         cols = [
@@ -49,7 +54,6 @@ def build_upsert_statements(entries: list[dict[str, Any]], table: str = "entries
             "module",
             "raw_text",
             "normalized_text",
-            "translation_text",
             "language_code",
             "dialect_label",
             "region_label",
@@ -57,25 +61,30 @@ def build_upsert_statements(entries: list[dict[str, Any]], table: str = "entries
             "source_id",
             "license",
             "verification_status",
+            "audio_path",
+            "translation_text",
             "notes",
-            "metadata",
         ]
         vals = [
             _sql_literal(rec.get("id")),
             _sql_literal(rec.get("module")),
             _sql_literal(rec.get("raw_text")),
             _sql_literal(rec.get("normalized_text")),
-            _sql_literal(rec.get("translation_text")),
             _sql_literal(rec.get("language_code", "apd")),
             _sql_literal(rec.get("dialect_label")),
             _sql_literal(rec.get("region_label")),
             _sql_literal(rec.get("access_tier", "public")),
-            _sql_literal(rec.get("source_id")),
+            _sql_literal(rec.get("source_id", "slr-seed-01")),
             _sql_literal(rec.get("license", "CC-BY-SA-4.0")),
             _sql_literal(rec.get("verification_status", "unverified")),
+            _sql_literal(rec.get("audio_path")),
+            _sql_literal(rec.get("translation_text")),
             _sql_literal(rec.get("notes")),
-            _sql_literal(extra),
         ]
+
+        if include_metadata:
+            cols.append("metadata")
+            vals.append(_sql_literal(extra))
 
         update_cols = [c for c in cols if c != "id"]
         update_clause = ", ".join(f"{c} = EXCLUDED.{c}" for c in update_cols)
@@ -90,12 +99,13 @@ def build_upsert_statements(entries: list[dict[str, Any]], table: str = "entries
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate SQL upsert statements from public SLR JSONL files")
     parser.add_argument("--data-dir", default=Path("data/public"), type=Path)
-    parser.add_argument("--table", default="entries")
+    parser.add_argument("--table", default="linguistic_entries")
+    parser.add_argument("--include-metadata", action="store_true", help="Include extra fields as JSONB metadata column")
     parser.add_argument("--output", default=None, type=Path, help="Optional .sql output file")
     args = parser.parse_args()
 
     entries = load_public_entries(args.data_dir)
-    stmts = build_upsert_statements(entries, table=args.table)
+    stmts = build_upsert_statements(entries, table=args.table, include_metadata=args.include_metadata)
     script_body = "BEGIN;\n" + "\n".join(stmts) + "\nCOMMIT;\n"
 
     if args.output:
