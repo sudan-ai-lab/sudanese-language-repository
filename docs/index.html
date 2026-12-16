@@ -269,6 +269,41 @@
 
     .ok { color: #86efac; }
     .err { color: #fca5a5; }
+  
+    .footer-card {
+      background: rgba(16, 24, 39, 0.85);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .footer-title {
+      margin: 0;
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: #fde047;
+    }
+
+    .footer-text {
+      margin: 0;
+      font-size: 0.85rem;
+      line-height: 1.75;
+      color: var(--muted);
+    }
+
+    .invite-banner {
+      background: rgba(22, 163, 74, 0.1);
+      border: 1px solid rgba(34, 197, 94, 0.25);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.86rem;
+      color: #dcfce7;
+      line-height: 1.6;
+    }
+
   </style>
 </head>
 <body>
@@ -336,7 +371,22 @@
 
       <div id="filterMsg" class="status"></div>
     </section>
+    <footer class="footer-card">
+      <h2 class="footer-title">عن الفكرة — مستودع اللهجة السودانية (SLR)</h2>
+      <p class="footer-text">
+        يهدف مستودع اللهجة السودانية إلى توثيق الكلمات والتعابير والأمثال اليومية ومعانيها ومواقف استخدامها بمشاركة أبناء السودان من مختلف المناطق، لبناء قاموس وبيانات لغوية مفتوحة تخدم الحفاظ على الهوية اللغوية وتطوير تطبيقات الذكاء الاصطناعي للهجة السودانية.
+      </p>
+      <div class="invite-banner">
+        <strong>ساهم معانا!</strong> أرسل الرابط لأصحابك ومعارفك عشان يضيفوا كلمات من لهجتهم ومناطقهم، وكل كلمة بتفرق في إثراء المستودع.
+      </div>
+      <div class="row">
+        <button id="copyPageLinkBtn" class="btn-gold" type="button">نسخ رابط الصفحة للمشاركة</button>
+        <button id="nativeShareBtn" class="btn-ghost" type="button">مشاركة سريعة</button>
+      </div>
+      <div id="shareFeedback" class="status"></div>
+    </footer>
   </div>
+
 
   <script>
     const STORAGE_KEY = "slr_filtered_words_v1";
@@ -596,6 +646,58 @@
     }
 
     renderStep();
+
+    function getInviteMessage() {
+      const url = window.location.href;
+      return `ساهم معانا في توثيق مفردات اللهجة السودانية على مستودع SLR، وأضف كلمات ومعاني واستخدامات من لهجتك:\n${url}`;
+    }
+
+    function setShareStatus(msg, isErr = false) {
+      const el = document.getElementById("shareFeedback");
+      if (!el) return;
+      el.textContent = msg;
+      el.className = `status ${isErr ? "err" : "ok"}`;
+    }
+
+    document.getElementById("copyPageLinkBtn").addEventListener("click", async () => {
+      const inviteText = getInviteMessage();
+      try {
+        await navigator.clipboard.writeText(inviteText);
+        setShareStatus("تم نسخ رابط الدعوة (ساهم معانا) بنجاح! يمكنك لصقه وإرساله لأصحابك.");
+      } catch (_) {
+        const ta = document.createElement("textarea");
+        ta.value = inviteText;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        setShareStatus("تم نسخ رابط الدعوة بنجاح! جاهز للمشاركة مع أصحابك.");
+      }
+    });
+
+    document.getElementById("nativeShareBtn").addEventListener("click", async () => {
+      const inviteText = getInviteMessage();
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: "مستودع اللهجة السودانية — SLR",
+            text: "ساهم معانا في توثيق مفردات اللهجة السودانية وإضافة كلمات من لهجتك:",
+            url: window.location.href
+          });
+          setShareStatus("تمت المشاركة بنجاح!");
+          return;
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+        }
+      }
+      try {
+        await navigator.clipboard.writeText(inviteText);
+        setShareStatus("تم نسخ رسالة الدعوة والرابط لمشاركتها مع أصحابك.");
+      } catch (_) {
+        setShareStatus("انسخ رابط الصفحة من شريط العنوان وشاركه مع أصحابك: ساهم معانا!", false);
+      }
+    });
+
     loadBaseWords();
   </script>
 </body>
