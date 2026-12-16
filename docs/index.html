@@ -414,7 +414,23 @@
       { id: "slr-004", term: "ما بتخاف", meaning: "لا تقلق أو لا تخشَ شيئاً", region_label: "sudan_general", module: "corpus", example: "ما بتخاف، الأمور إن شاء الله بتتم على خير." }
     ];
 
-    let records = [...FALLBACK_RECORDS];
+    const LEARNED_KEY = "slr_learned_entries_v1";
+    function loadLearned() {
+      try {
+        const arr = JSON.parse(localStorage.getItem(LEARNED_KEY) || "[]");
+        return Array.isArray(arr) ? arr : [];
+      } catch (_) { return []; }
+    }
+    function saveLearnedEntry(entry) {
+      const curr = loadLearned();
+      const exists = curr.some(x => normalize(getTerm(x)) === normalize(getTerm(entry)));
+      if (!exists) {
+        curr.unshift({ ...entry, _pending_review: true });
+        localStorage.setItem(LEARNED_KEY, JSON.stringify(curr.slice(0, 200)));
+      }
+      records = [...loadLearned(), ...records];
+    }
+    let records = [...loadLearned(), ...FALLBACK_RECORDS];
     let sessions = loadSessions();
     let activeId = sessions[0]?.id || createSession();
 
@@ -698,6 +714,7 @@
       const body = encodeURIComponent(
         `### Suggested Entry\n- **Term:** ${obj.term}\n- **Meaning:** ${obj.meaning}\n- **Region:** ${obj.region_label}\n- **Module:** ${obj.module}\n\n\`\`\`jsonl\n${JSON.stringify(obj)}\n\`\`\``
       );
+      saveLearnedEntry(obj);
       window.open(`${REPO_URL}/issues/new?title=${title}&body=${body}`, "_blank", "noopener");
     });
 
