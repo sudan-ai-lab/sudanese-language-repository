@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Validate public JSONL files
+      - name: Validate public JSONL structure and approved labels
         run: |
           python3 - << 'PY'
           import json
@@ -28,6 +28,12 @@ jobs:
           public_dir = Path("data/public")
           files = sorted(public_dir.glob("*.jsonl")) if public_dir.exists() else []
           assert files, "No JSONL files found in data/public"
+
+          allowed_regions = {
+              "sudan_general", "central_sudan", "northern_sudan",
+              "gezira", "eastern_sudan", "kordofan", "darfur"
+          }
+          allowed_modules = {"lexicon", "corpus", "cultural_knowledge", "translation"}
 
           seen_ids = set()
           total = 0
@@ -40,11 +46,22 @@ jobs:
                       rec = json.loads(line)
                       total += 1
                       rec_id = rec.get("id")
-                      if rec_id:
-                          assert rec_id not in seen_ids, f"Duplicate id '{rec_id}' in {path}:{line_no}"
-                          seen_ids.add(rec_id)
-          print(f"Validated {total} records across {len(files)} JSONL files.")
+                      assert rec_id, f"Missing id in {path}:{line_no}"
+                      assert rec_id not in seen_ids, f"Duplicate id '{rec_id}' in {path}:{line_no}"
+                      seen_ids.add(rec_id)
+                      assert rec.get("region_label") in allowed_regions, f"Invalid region '{rec.get('region_label')}' in {path}:{line_no}"
+                      assert rec.get("module") in allowed_modules, f"Invalid module '{rec.get('module')}' in {path}:{line_no}"
+          print(f"Validated {total} public records across {len(files)} JSONL files.")
           PY
+
+      - name: Smoke-test deduplication script
+        run: |
+          if [ -f "scripts/deduplicate.py" ]; then
+            printf '%s\n' '{"id":"ci_smoke_001","term":"حبابك","meaning":"ترحيب","region_label":"sudan_general","module":"lexicon"}' > /tmp/ci_candidates.jsonl
+            python3 scripts/deduplicate.py --input /tmp/ci_candidates.jsonl --public-dir data/public --output /tmp/ci_clean.jsonl
+          else
+            echo "scripts/deduplicate.py not found; skipping."
+          fi
 
       - name: Run unit tests if present
         run: |
