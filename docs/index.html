@@ -514,9 +514,11 @@
               <textarea id="exampleInput" class="contrib-full" rows="2" placeholder="مثال سياقي أو ملاحظات إضافية (اختياري)"></textarea>
             </div>
             <pre id="jsonlPreview"></pre>
+            <div id="contribFeedback" class="entry-meta" style="margin-top:8px;"></div>
             <div class="contrib-actions">
+              <button id="saveLocalBtn" class="send-btn" type="button">إضافة الكلمة للقاموس فوراً</button>
               <button id="copyJsonlBtn" class="btn-ghost" type="button">نسخ سطر JSONL</button>
-              <button id="issueBtn" class="btn-warn" type="button">فتح Issue للمراجعة على GitHub</button>
+              <button id="issueBtn" class="btn-warn" type="button">إرسال للمراجعة على GitHub</button>
             </div>
           </details>
 
@@ -809,22 +811,58 @@
       document.getElementById(id).addEventListener("change", updateJsonlPreview);
     }
 
+    function setContribFeedback(msg, isError = false) {
+      const el = document.getElementById("contribFeedback");
+      if (!el) return;
+      el.textContent = msg;
+      el.style.color = isError ? "#fca5a5" : "#86efac";
+    }
+
+    function addEntryToLocalMemory(obj) {
+      const normTerm = (obj.term || "").trim().toLowerCase();
+      const exists = allEntries().some(
+        e => String(e.term || e.word || "").trim().toLowerCase() === normTerm
+      );
+      if (exists) {
+        return { added: false, reason: "هذه الكلمة أو العبارة موجودة مسبقاً في السجلات." };
+      }
+      learnedEntries.unshift(obj);
+      localStorage.setItem(LEARNED_KEY, JSON.stringify(learnedEntries.slice(0, 200)));
+      const badge = document.getElementById("statusBadge");
+      if (badge) badge.textContent = `${allEntries().length} سجل`;
+      return { added: true };
+    }
+
+    document.getElementById("saveLocalBtn").addEventListener("click", () => {
+      const { obj, valid } = buildJsonlPayload();
+      if (!valid) {
+        setContribFeedback("يرجى كتابة الكلمة أو العبارة ومعناها أولاً.", true);
+        return;
+      }
+      const res = addEntryToLocalMemory(obj);
+      if (!res.added) {
+        setContribFeedback(res.reason, true);
+        return;
+      }
+      document.getElementById("termInput").value = "";
+      document.getElementById("meaningInput").value = "";
+      document.getElementById("exampleInput").value = "";
+      updateJsonlPreview();
+      setContribFeedback(`تمت إضافة "${obj.term}" إلى قاموسك المحلي بنجاح! يمكنك البحث عنها الآن.`);
+    });
+
     document.getElementById("copyJsonlBtn").addEventListener("click", async () => {
       const { obj, line, valid } = buildJsonlPayload();
       if (!valid) {
-        alert("يرجى إدخال الكلمة/العبارة والمعنى أولاً.");
+        setContribFeedback("يرجى إدخال الكلمة/العبارة والمعنى أولاً.", true);
         return;
       }
-      learnedEntries.unshift(obj);
-      localStorage.setItem(LEARNED_KEY, JSON.stringify(learnedEntries.slice(0, 100)));
-      if (document.getElementById("statusBadge")) {
-        document.getElementById("statusBadge").textContent = `${allEntries().length} سجل`;
-      }
+      addEntryToLocalMemory(obj);
       try {
         await navigator.clipboard.writeText(line);
-        alert("تم حفظ المفردة محلياً ونسخ سطر JSONL إلى الحافظة.");
+        setContribFeedback("تم حفظ المفردة محلياً ونسخ سطر JSONL إلى الحافظة.");
       } catch (_) {
-        alert("تم حفظ المفردة محلياً؛ يمكنك نسخ سطر JSONL من المعاينة مباشرة.");
+        setContribFeedback("تم حفظ المفردة محلياً؛ يمكنك نسخ سطر JSONL من المعاينة مباشرة.");
       }
     });
 
