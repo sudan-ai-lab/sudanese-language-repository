@@ -1,125 +1,132 @@
-import argparse
+import hashlib
 import json
 import random
+import re
 from pathlib import Path
 
+PUBLIC_DIR = Path("data/public")
+OUT_DIR = Path("data/processed")
+OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-def clean_str(val) -> str:
-    return " ".join(str(val or "").split()).strip()
-
-
-def norm_key(val: str) -> str:
-    s = clean_str(val).lower()
-    for a, b in [("أ", "ا"), ("إ", "ا"), ("آ", "ا"), ("ى", "ي"), ("ة", "ه")]:
-        s = s.replace(a, b)
-    return s
+DERIVED_PATTERN = re.compile(r"(\s*\([^)]+\)|\s*\[[^\]]+\]|\s*—\s*.+)$")
 
 
-def extract_record(obj: dict) -> dict | None:
-    term = clean_str(
-        obj.get("term")
-        or obj.get("word")
-        or obj.get("headword")
-        or obj.get("phrase")
-        or obj.get("text")
-    )
-    meaning = clean_str(
-        obj.get("meaning")
-        or obj.get("gloss")
-        or obj.get("definition")
-        or obj.get("translation")
-    )
-    usage = clean_str(
-        obj.get("usage") or obj.get("context") or "تُستخدم في الحديث اليومي السوداني"
-    )
-    example = clean_str(obj.get("example") or obj.get("sentence"))
-    region = clean_str(obj.get("region") or "sudan_general")
-    topic = clean_str(obj.get("topic") or obj.get("module") or "lexicon")
+def norm(text: str) -> str:
+    return " ".join(str(text or "").split()).strip().lower()
 
-    if len(term) < 2 or not meaning:
-        return None
 
-    answer_parts = [f"المعنى: {meaning}."]
-    if usage:
-        u_clean = usage.removeprefix("يُستخدم في ").strip()
-        answer_parts.append(f"الاستخدام: {u_clean}.")
-    if example:
-        answer_parts.append(f"مثال: {example}")
+def is_derived_term(term: str) -> bool:
+    return bool(DERIVED_PATTERN.search(str(term or "").strip()))
 
-    instruction = f"اشرح معنى وكيفية استخدام المفردة أو العبارة السودانية التالية: «{term}»"
-    if region and region != "sudan_general":
-        instruction += f" (الإقليم: {region})"
 
-    output_text = " ".join(answer_parts)
+def build_qa_pair(row: dict) -> tuple[str, str]:
+    term = str(row.get("term") or row.get("word") or "").strip()
+    meaning = str(row.get("meaning") or "").strip()
+    usage = str(row.get("usage") or "").strip()
+    topic = str(row.get("topic") or "عام").strip()
+    example = str(row.get("example") or "").strip()
 
-    return {
-        "id": clean_str(obj.get("id")) or f"sft-{abs(hash(norm_key(term))) % 10**9}",
-        "term": term,
-        "topic": topic,
-        "region": region,
-        "instruction": instruction,
-        "input": "",
-        "output": output_text,
-        "messages": [
-            {"role": "user", "content": instruction},
-            {"role": "assistant", "content": output_text},
-        ],
-    }
+    digest = hashlib.md5(norm(term).encode("utf-8")).hexdigest()
+    variant = int(digest[:4], 16) % 4
+
+    if variant == 0:
+        instruction = f"ما معنى الكلمة أو العبارة السودانية «{term}»؟ وكيف تُستخدم في الكلام؟"
+        parts = [f"معنى «{term}» في اللهجة السودانية: {meaning}."]
+        if usage:
+            parts.append(f"موضع الاستخدام: {usage}.")
+        if example:
+            parts.append(f"مثال سوداني: «{example}».")
+    elif variant == 1:
+        instruction = f"اشرح باختصار دلالة «{term}» ضمن مجال ({topic}) في اللهجة السودانية مع مثال."
+        parts = [f"في سياق ({topic})، تشير «{term}» إلى: {meaning}."]
+        if example:
+            parts.append(f"مثال من الحديث اليومي: «{example}».")
+        if usage:
+            parts.append(f"وتُقال عادةً {usage}.")
+    elif variant == 2:
+        instruction = f"كيف يوظف السودانيون تعبير «{term}» في حياتهم اليومية؟"
+        parts = [f"يُستخدم تعبير «{term}» للدلالة على {meaning}."]
+        if usage:
+            parts.append(f"السياق الشائع: {usage}.")
+        if example:
+            parts.append(f"كقولهم: «{example}».")
+    else:
+        instruction = f"أعطني تعريفاً واضحاً ومثالاً عملياً للمفردة السودانية: {term}"
+        parts = [f"التعريف: {meaning}."]
+        if usage:
+            parts.append(f"الاستخدام: {usage}.")
+        if example:
+            parts.append(f"المثال: «{example}».")
+
+    return instruction, "\n".join(parts)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Prepare SFT dataset from SLR public JSONL files.")
-    parser.add_argument("--input-dir", default="data/public", help="Directory containing public JSONL files")
-    parser.add_argument("--output-dir", default="data/processed", help="Directory for SFT train/val outputs")
-    parser.add_argument("--val-ratio", type=float, default=0.1, help="Validation split ratio")
-    parser.add_argument("--seed", type=int, default=42, help="Random seed")
-    args = parser.parse_args()
-
-    in_dir = Path(args.input_dir)
-    out_dir = Path(args.output_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
-
     seen = set()
-    samples = []
+    records = []
+    core_count = 0
+    derived_count = 0
 
-    for p in sorted(in_dir.glob("*.jsonl")):
-        for line in p.read_text(encoding="utf-8").splitlines():
-            line = line.strip()
-            if not line:
+    for path in sorted(PUBLIC_DIR.glob("*.jsonl")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
                 continue
             try:
                 obj = json.loads(line)
             except Exception:
                 continue
-            rec = extract_record(obj)
-            if not rec:
+
+            term = str(obj.get("term") or obj.get("word") or "").strip()
+            meaning = str(obj.get("meaning") or "").strip()
+            if not term or not meaning:
                 continue
-            key = norm_key(rec["term"])
+
+            key = norm(term)
             if key in seen:
                 continue
             seen.add(key)
-            samples.append(rec)
 
-    rng = random.Random(args.seed)
-    rng.shuffle(samples)
+            if is_derived_term(term):
+                derived_count += 1
+            else:
+                core_count += 1
 
-    val_size = max(1, int(len(samples) * args.val_ratio)) if len(samples) > 10 else 0
-    val_samples = samples[:val_size]
-    train_samples = samples[val_size:]
+            instruction, output = build_qa_pair(obj)
+            records.append({
+                "id": obj.get("id", ""),
+                "term": term,
+                "topic": obj.get("topic", "عام"),
+                "is_derived": is_derived_term(term),
+                "instruction": instruction,
+                "output": output,
+                "messages": [
+                    {"role": "user", "content": instruction},
+                    {"role": "assistant", "content": output},
+                ],
+            })
 
-    train_path = out_dir / "sft_train.jsonl"
-    val_path = out_dir / "sft_val.jsonl"
+    rng = random.Random(42)
+    rng.shuffle(records)
 
-    with train_path.open("w", encoding="utf-8") as f:
-        for row in train_samples:
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    val_size = max(1, int(len(records) * 0.10))
+    val_records = records[:val_size]
+    train_records = records[val_size:]
 
-    with val_path.open("w", encoding="utf-8") as f:
-        for row in val_samples:
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    train_path = OUT_DIR / "sft_train.jsonl"
+    val_path = OUT_DIR / "sft_val.jsonl"
 
-    print(f"إجمالي العينات الفريدة الجاهزة لـ SFT: {len(samples)}")
-    print(f"التدريب (sft_train.jsonl): {len(train_samples)} | التحقق (sft_val.jsonl): {len(val_samples)}")
+    train_path.write_text(
+        "\n".join(json.dumps(r, ensure_ascii=False) for r in train_records) + "\n",
+        encoding="utf-8",
+    )
+    val_path.write_text(
+        "\n".join(json.dumps(r, ensure_ascii=False) for r in val_records) + "\n",
+        encoding="utf-8",
+    )
+
+    print(f"إجمالي العينات الفريدة الجاهزة لـ SFT: {len(records)}")
+    print(f"المفردات الأساسية المستقلة: {core_count} | الصيغ السياقية الموسّعة: {derived_count}")
+    print(f"التدريب (sft_train.jsonl): {len(train_records)} | التحقق (sft_val.jsonl): {len(val_records)}")
 
 
 if __name__ == "__main__":
