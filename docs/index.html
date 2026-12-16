@@ -3,17 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>مستودع اللهجة السودانية (SLR) — دردشة واستقطاب الكلمات</title>
+  <title>SLR AI — مساعد ومستودع اللهجة السودانية</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --panel: #1e293b;
-      --panel-2: #111827;
-      --text: #f8fafc;
+      --bg: #0b0f17;
+      --sidebar: #111827;
+      --surface: #161f30;
+      --surface-2: #1e293b;
+      --text: #f1f5f9;
       --muted: #94a3b8;
       --accent: #10b981;
-      --accent-2: #f59e0b;
-      --border: #334155;
+      --accent-dark: #065f46;
+      --warn: #f59e0b;
+      --border: rgba(148, 163, 184, 0.16);
     }
     * { box-sizing: border-box; }
     body {
@@ -21,133 +23,304 @@
       font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.6;
+      line-height: 1.65;
+      min-height: 100vh;
     }
-    .wrap {
-      max-width: 920px;
-      margin: 0 auto;
-      padding: 16px;
+    .app {
       display: grid;
-      gap: 14px;
+      grid-template-columns: 270px 1fr;
+      min-height: 100vh;
     }
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
+    .sidebar {
+      background: var(--sidebar);
+      border-left: 1px solid var(--border);
       padding: 14px;
-    }
-    h1 { margin: 0 0 6px; font-size: 1.25rem; }
-    .sub { color: var(--muted); font-size: 0.9rem; margin: 0 0 10px; }
-    .badge {
-      display: inline-block;
-      background: rgba(16, 185, 129, 0.15);
-      color: #6ee7b7;
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 0.82rem;
-    }
-    .filters {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-    select, input, textarea {
-      width: 100%;
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px;
-      font-size: 0.95rem;
-      font-family: inherit;
-    }
-    .chat-box {
-      min-height: 240px;
-      max-height: 420px;
-      overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      padding: 6px 2px;
+      gap: 12px;
     }
-    .msg {
-      max-width: 88%;
-      padding: 10px 12px;
-      border-radius: 12px;
-      white-space: pre-wrap;
-    }
-    .msg.bot {
-      align-self: flex-start;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-    }
-    .msg.user {
-      align-self: flex-end;
-      background: #065f46;
-      color: #ecfdf5;
-    }
-    .matches {
-      margin-top: 8px;
-      display: grid;
-      gap: 6px;
-    }
-    .match-item {
-      background: rgba(15, 23, 42, 0.75);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px;
-      font-size: 0.88rem;
-    }
-    .composer {
+    .brand {
       display: flex;
+      align-items: center;
+      justify-content: space-between;
       gap: 8px;
-      margin-top: 10px;
     }
-    button {
-      border: 0;
-      border-radius: 8px;
-      padding: 10px 14px;
+    .brand-title {
+      font-weight: 700;
+      font-size: 1rem;
+    }
+    .badge {
+      display: inline-block;
+      background: rgba(16, 185, 129, 0.14);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+    }
+    .new-chat-btn {
+      width: 100%;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
       font-weight: 600;
       cursor: pointer;
+      text-align: right;
+    }
+    .new-chat-btn:hover { background: #263349; }
+    .sessions {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow-y: auto;
+      max-height: 240px;
+    }
+    .session-item {
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      cursor: pointer;
+      font-size: 0.86rem;
+      text-align: right;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .session-item.active, .session-item:hover {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .filter-group {
+      display: grid;
+      gap: 8px;
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .filter-label { font-size: 0.78rem; color: var(--muted); }
+    select, input, textarea {
+      width: 100%;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 0.92rem;
       font-family: inherit;
     }
-    .btn-primary { background: var(--accent); color: #052e16; }
-    .btn-warn { background: var(--accent-2); color: #1f1300; }
-    .btn-ghost { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+    .main {
+      display: flex;
+      flex-direction: column;
+      max-height: 100vh;
+    }
+    .topbar {
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(17, 24, 39, 0.85);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .topbar h1 { margin: 0; font-size: 1.05rem; }
+    .topbar small { color: var(--muted); }
+    .chat-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .message-row {
+      display: flex;
+      gap: 10px;
+      max-width: 820px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .message-row.user { justify-content: flex-start; flex-direction: row-reverse; }
+    .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 0.82rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .avatar.ai { background: var(--accent); color: #052e16; }
+    .avatar.user { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .bubble {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 11px 14px;
+      max-width: 82%;
+      white-space: pre-wrap;
+    }
+    .message-row.user .bubble {
+      background: var(--accent-dark);
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+    .cards {
+      margin-top: 10px;
+      display: grid;
+      gap: 8px;
+    }
+    .entry-card {
+      background: var(--sidebar);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 0.86rem;
+    }
+    .entry-meta { color: var(--muted); font-size: 0.78rem; margin-top: 4px; }
+    .dots { display: inline-flex; gap: 4px; align-items: center; }
+    .dots span {
+      width: 6px; height: 6px; border-radius: 50%; background: var(--muted);
+      animation: bounce 1.2s infinite ease-in-out;
+    }
+    .dots span:nth-child(2) { animation-delay: 0.15s; }
+    .dots span:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes bounce {
+      0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+      40% { transform: translateY(-4px); opacity: 1; }
+    }
+    .dock {
+      border-top: 1px solid var(--border);
+      background: var(--sidebar);
+      padding: 12px 18px 16px;
+    }
+    .dock-inner {
+      max-width: 820px;
+      margin: 0 auto;
+      display: grid;
+      gap: 10px;
+    }
+    .chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .chip {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    .chip:hover { border-color: var(--accent); }
+    .input-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    button { font-family: inherit; cursor: pointer; }
+    .send-btn {
+      background: var(--accent);
+      color: #052e16;
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-weight: 700;
+    }
+    .contrib-drawer {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 0 18px 18px;
+    }
+    details.contrib {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    details.contrib summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
     .grid-2 {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 10px;
-      margin-bottom: 10px;
+      margin: 12px 0 10px;
     }
     pre {
-      background: var(--panel-2);
+      background: var(--sidebar);
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: 10px;
       padding: 10px;
       overflow-x: auto;
       direction: ltr;
       text-align: left;
-      font-size: 0.85rem;
+      font-size: 0.83rem;
     }
     .actions { display: flex; gap: 8px; flex-wrap: wrap; }
-    @media (max-width: 640px) {
-      .filters, .grid-2 { grid-template-columns: 1fr; }
-      .msg { max-width: 95%; }
+    .btn-warn {
+      background: var(--warn);
+      color: #1f1300;
+      border: 0;
+      border-radius: 8px;
+      padding: 9px 13px;
+      font-weight: 700;
+    }
+    .btn-ghost {
+      background: var(--sidebar);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 13px;
+      font-weight: 600;
+    }
+    .menu-toggle { display: none; }
+    @media (max-width: 820px) {
+      .app { grid-template-columns: 1fr; }
+      .sidebar {
+        position: fixed;
+        inset: 0 0 0 auto;
+        width: 270px;
+        z-index: 30;
+        transform: translateX(100%);
+        transition: transform 0.2s ease;
+      }
+      .sidebar.open { transform: translateX(0); }
+      .menu-toggle {
+        display: inline-flex;
+        background: var(--surface);
+        color: var(--text);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 6px 10px;
+      }
+      .grid-2 { grid-template-columns: 1fr; }
+      .bubble { max-width: 90%; }
     }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <div class="card">
-      <h1>مستودع اللهجة السودانية (SLR) — دردشة واستقطاب الكلمات</h1>
-      <p class="sub">دردشة تفاعلية تستند إلى سجلات المستودع (apd · CC-BY-SA-4.0) مع إمكانية اقتراح مفردات أو عبارات جديدة للمراجعة.</p>
-      <span id="statusBadge" class="badge">جاري تحميل السجلات...</span>
-    </div>
-
-    <div class="card">
-      <div class="filters">
+  <div class="app">
+    <aside id="sidebar" class="sidebar">
+      <div class="brand">
+        <span class="brand-title">SLR AI Assistant</span>
+        <span id="statusBadge" class="badge">جاري التحميل...</span>
+      </div>
+      <button id="newChatBtn" class="new-chat-btn" type="button">+ محادثة جديدة</button>
+      <div class="filter-label">المحادثات الأخيرة</div>
+      <div id="sessionsList" class="sessions"></div>
+      <div class="filter-group">
+        <span class="filter-label">تصفية حسب الإقليم</span>
         <select id="regionFilter">
           <option value="ALL">كل الأقاليم (All Regions)</option>
           <option value="sudan_general">sudan_general</option>
@@ -158,6 +331,7 @@
           <option value="kordofan">kordofan</option>
           <option value="darfur">darfur</option>
         </select>
+        <span class="filter-label">تصفية حسب الوحدة</span>
         <select id="moduleFilter">
           <option value="ALL">كل الوحدات (All Modules)</option>
           <option value="lexicon">lexicon</option>
@@ -166,50 +340,73 @@
           <option value="translation">translation</option>
         </select>
       </div>
+    </aside>
 
-      <div id="chatBox" class="chat-box">
-        <div class="msg bot">حبابك عشرة! اسألني عن أي كلمة أو عبارة أو مثل سوداني، أو اكتب "كلمة عشوائية" أو "إحصائيات". وإذا لم تجد كلمة معينة يمكنك إضافتها للمراجعة من النموذج بالأسفل.</div>
+    <div class="main">
+      <header class="topbar">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button id="menuBtn" class="menu-toggle" type="button">☰</button>
+          <div>
+            <h1>مساعد اللهجة السودانية التفاعلي (apd)</h1>
+            <small>حوار مبني على سجلات المستودع المفتوحة · CC-BY-SA-4.0</small>
+          </div>
+        </div>
+        <button id="openContribBtn" class="chip" type="button">+ اقتراح كلمة جديدة</button>
+      </header>
+
+      <div id="chatScroll" class="chat-scroll"></div>
+
+      <div class="contrib-drawer">
+        <details id="contribDetails" class="contrib">
+          <summary>إضافة أو اقتراح مفردة / عبارة جديدة للمراجعة (JSONL + GitHub Issue)</summary>
+          <div class="grid-2">
+            <input id="termInput" type="text" placeholder="الكلمة أو العبارة السودانية *" />
+            <input id="meaningInput" type="text" placeholder="المعنى أو الشرح / الترجمة *" />
+            <select id="regionInput">
+              <option value="sudan_general">sudan_general</option>
+              <option value="central_sudan">central_sudan</option>
+              <option value="northern_sudan">northern_sudan</option>
+              <option value="gezira">gezira</option>
+              <option value="eastern_sudan">eastern_sudan</option>
+              <option value="kordofan">kordofan</option>
+              <option value="darfur">darfur</option>
+            </select>
+            <select id="moduleInput">
+              <option value="lexicon">lexicon</option>
+              <option value="corpus">corpus</option>
+              <option value="cultural_knowledge">cultural_knowledge</option>
+              <option value="translation">translation</option>
+            </select>
+          </div>
+          <textarea id="exampleInput" rows="2" placeholder="مثال سياقي أو ملاحظات إضافية (اختياري)"></textarea>
+          <pre id="jsonlPreview"></pre>
+          <div class="actions">
+            <button id="copyJsonlBtn" class="btn-ghost" type="button">نسخ سطر JSONL</button>
+            <button id="issueBtn" class="btn-warn" type="button">فتح Issue للمراجعة على GitHub</button>
+          </div>
+        </details>
       </div>
 
-      <div class="composer">
-        <input id="chatInput" type="text" placeholder="اكتب كلمة أو سؤالاً، مثال: حبابك، تعب زول، كلمة عشوائية..." />
-        <button id="sendBtn" class="btn-primary">إرسال</button>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2 style="margin:0 0 6px;font-size:1.05rem;">اقتراح كلمة أو عبارة جديدة للمراجعة</h2>
-      <p class="sub">يتم تجهيز سجل بصيغة JSONL وفتح طلب GitHub Issue للمراجعة دون تعديل البيانات العامة مباشرة.</p>
-      <div class="grid-2">
-        <input id="termInput" type="text" placeholder="الكلمة أو العبارة السودانية *" />
-        <input id="meaningInput" type="text" placeholder="المعنى أو الشرح / الترجمة *" />
-        <select id="regionInput">
-          <option value="sudan_general">sudan_general</option>
-          <option value="central_sudan">central_sudan</option>
-          <option value="northern_sudan">northern_sudan</option>
-          <option value="gezira">gezira</option>
-          <option value="eastern_sudan">eastern_sudan</option>
-          <option value="kordofan">kordofan</option>
-          <option value="darfur">darfur</option>
-        </select>
-        <select id="moduleInput">
-          <option value="lexicon">lexicon</option>
-          <option value="corpus">corpus</option>
-          <option value="cultural_knowledge">cultural_knowledge</option>
-          <option value="translation">translation</option>
-        </select>
-      </div>
-      <textarea id="exampleInput" rows="2" placeholder="مثال سياقي أو ملاحظات إضافية (اختياري)"></textarea>
-      <pre id="jsonlPreview"></pre>
-      <div class="actions">
-        <button id="copyJsonlBtn" class="btn-ghost" type="button">نسخ سطر JSONL</button>
-        <button id="issueBtn" class="btn-warn" type="button">فتح Issue للمراجعة على GitHub</button>
+      <div class="dock">
+        <div class="dock-inner">
+          <div class="chips">
+            <button class="chip" type="button" data-prompt="كلمة عشوائية">🎲 كلمة عشوائية</button>
+            <button class="chip" type="button" data-prompt="إحصائيات المستودع">📊 إحصائيات</button>
+            <button class="chip" type="button" data-prompt="حبابك">💬 حبابك</button>
+            <button class="chip" type="button" data-prompt="تعب">🔎 تعب</button>
+          </div>
+          <div class="input-bar">
+            <input id="chatInput" type="text" placeholder="اسأل المساعد عن كلمة أو عبارة سودانية أو تحدّث معه..." />
+            <button id="sendBtn" class="send-btn" type="button">إرسال</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
 
   <script>
     const REPO_URL = "https://github.com/sudan-ai-lab/sudanese-language-repository";
+    const STORAGE_KEY = "slr_ai_sessions_v1";
     const FALLBACK_RECORDS = [
       { id: "slr-001", term: "حبابك عشرة", meaning: "ترحيب حار يدل على كرم الضيافة وحفاوة الاستقبال", region_label: "sudan_general", module: "lexicon", example: "حبابك عشرة يا أخوي، البيت منوّر." },
       { id: "slr-002", term: "تعب زول", meaning: "شخص مجتهد أو متعب من كثرة السعي والعمل", region_label: "central_sudan", module: "lexicon", example: "الزول دا تعب شديد عشان يخلص الشغل." },
@@ -218,6 +415,40 @@
     ];
 
     let records = [...FALLBACK_RECORDS];
+    let sessions = loadSessions();
+    let activeId = sessions[0]?.id || createSession();
+
+    function loadSessions() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        return Array.isArray(parsed) && parsed.length ? parsed : [];
+      } catch (_) { return []; }
+    }
+
+    function saveSessions() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions.slice(0, 15))); } catch (_) {}
+    }
+
+    function createSession() {
+      const id = "chat_" + Date.now();
+      sessions.unshift({
+        id,
+        title: "محادثة جديدة",
+        messages: [
+          {
+            role: "ai",
+            text: "حبابك عشرة! أنا مساعد مستودع اللهجة السودانية. نسولف في الكلمات، الأمثال، والمعاني من سجلات المستودع — وإذا في كلمة ما لقيناها بنجهّزها ليك عشان تقترحها للمراجعة."
+          }
+        ]
+      });
+      activeId = id;
+      saveSessions();
+      return id;
+    }
+
+    function currentSession() {
+      return sessions.find((s) => s.id === activeId) || sessions[0];
+    }
 
     const normalize = (str = "") => str
       .toLowerCase()
@@ -233,10 +464,14 @@
 
     async function loadRepositoryData() {
       const sources = [
-        "../data/public/lexicon.jsonl",
-        "../data/public/corpus.jsonl",
-        "../data/public/cultural_knowledge.jsonl",
-        "../data/public/translation.jsonl"
+        "./data/public/lexicon.jsonl",
+        "./data/public/corpus.jsonl",
+        "./data/public/cultural_knowledge.jsonl",
+        "./data/public/translation.jsonl",
+        "https://raw.githubusercontent.com/sudan-ai-lab/sudanese-language-repository/main/data/public/lexicon.jsonl",
+        "https://raw.githubusercontent.com/sudan-ai-lab/sudanese-language-repository/main/data/public/corpus.jsonl",
+        "https://raw.githubusercontent.com/sudan-ai-lab/sudanese-language-repository/main/data/public/cultural_knowledge.jsonl",
+        "https://raw.githubusercontent.com/sudan-ai-lab/sudanese-language-repository/main/data/public/translation.jsonl"
       ];
       const loaded = [];
       for (const url of sources) {
@@ -246,99 +481,154 @@
           const txt = await res.text();
           for (const line of txt.split("\n")) {
             const clean = line.trim();
-            if (!clean) continue;
-            loaded.push(JSON.parse(clean));
+            if (clean) loaded.push(JSON.parse(clean));
           }
         } catch (_) {}
       }
       if (loaded.length > 0) {
         records = loaded;
-        document.getElementById("statusBadge").textContent = `متصل بالمستودع (${records.length} سجل)`;
+        document.getElementById("statusBadge").textContent = `${records.length} سجل`;
       } else {
-        document.getElementById("statusBadge").textContent = `وضع العرض التجريبي (${records.length} سجلات)`;
+        document.getElementById("statusBadge").textContent = `تجريبي (${records.length})`;
       }
     }
 
-    function appendMsg(role, text, matches = []) {
-      const box = document.getElementById("chatBox");
-      const div = document.createElement("div");
-      div.className = `msg ${role}`;
-      div.textContent = text;
-      if (matches.length > 0) {
-        const mWrap = document.createElement("div");
-        mWrap.className = "matches";
-        for (const m of matches.slice(0, 3)) {
-          const item = document.createElement("div");
-          item.className = "match-item";
-          const t = getTerm(m);
-          const mn = getMeaning(m);
-          const reg = m.region_label || "sudan_general";
-          const mod = m.module || "lexicon";
-          item.textContent = `• ${t} — ${mn} [${reg} | ${mod}]`;
-          mWrap.appendChild(item);
-        }
-        div.appendChild(mWrap);
+    function renderSessions() {
+      const el = document.getElementById("sessionsList");
+      el.innerHTML = "";
+      for (const s of sessions) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `session-item ${s.id === activeId ? "active" : ""}`;
+        btn.textContent = s.title;
+        btn.addEventListener("click", () => {
+          activeId = s.id;
+          renderSessions();
+          renderMessages();
+          document.getElementById("sidebar").classList.remove("open");
+        });
+        el.appendChild(btn);
       }
-      box.appendChild(div);
+    }
+
+    function renderMessages() {
+      const box = document.getElementById("chatScroll");
+      box.innerHTML = "";
+      const sess = currentSession();
+      for (const m of sess.messages) {
+        const row = document.createElement("div");
+        row.className = `message-row ${m.role}`;
+        const av = document.createElement("div");
+        av.className = `avatar ${m.role}`;
+        av.textContent = m.role === "ai" ? "AI" : "أنت";
+        const bubble = document.createElement("div");
+        bubble.className = "bubble";
+        bubble.textContent = m.text;
+        if (Array.isArray(m.matches) && m.matches.length > 0) {
+          const cards = document.createElement("div");
+          cards.className = "cards";
+          for (const item of m.matches.slice(0, 3)) {
+            const c = document.createElement("div");
+            c.className = "entry-card";
+            const t = document.createElement("div");
+            t.textContent = `${getTerm(item)} — ${getMeaning(item)}`;
+            const meta = document.createElement("div");
+            meta.className = "entry-meta";
+            meta.textContent = `الإقليم: ${item.region_label || "sudan_general"} · الوحدة: ${item.module || "lexicon"}`;
+            c.appendChild(t);
+            c.appendChild(meta);
+            cards.appendChild(c);
+          }
+          bubble.appendChild(cards);
+        }
+        row.appendChild(av);
+        row.appendChild(bubble);
+        box.appendChild(row);
+      }
       box.scrollTop = box.scrollHeight;
+    }
+
+    function showTyping() {
+      const box = document.getElementById("chatScroll");
+      const row = document.createElement("div");
+      row.id = "typingRow";
+      row.className = "message-row ai";
+      row.innerHTML = `<div class="avatar ai">AI</div><div class="bubble"><div class="dots"><span></span><span></span><span></span></div></div>`;
+      box.appendChild(row);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function hideTyping() {
+      document.getElementById("typingRow")?.remove();
     }
 
     function filteredRecords() {
       const reg = document.getElementById("regionFilter").value;
       const mod = document.getElementById("moduleFilter").value;
-      return records.filter((r) => {
-        const okReg = reg === "ALL" || r.region_label === reg;
-        const okMod = mod === "ALL" || r.module === mod;
-        return okReg && okMod;
-      });
+      return records.filter((r) => (reg === "ALL" || r.region_label === reg) && (mod === "ALL" || r.module === mod));
     }
 
-    function replyToUser(rawQuery) {
-      const q = rawQuery.trim();
-      if (!q) return;
-      appendMsg("user", q);
-
+    function craftReply(q) {
       const nq = normalize(q);
       const pool = filteredRecords();
 
-      if (/^(مرحبا|السلام|هلا|حباب|كيفك|اخبارك|صباح|مساء)/.test(nq) && nq.length <= 16) {
-        appendMsg("bot", "أهلاً وسهلاً بيك! كيف أقدر أساعدك اليوم في اللهجة السودانية؟ اكتب أي كلمة أو سؤال، أو اكتب (كلمة عشوائية) عشان أعرض ليك مثال من المستودع.");
-        return;
+      if (/^(مرحبا|السلام|هلا|حباب|كيفك|اخبارك|صباح|مساء)/.test(nq) && nq.length <= 18) {
+        return {
+          text: "أهلاً وسهلاً بيك! كيف حالك اليوم؟ قولي عايز نفتش عن يا كلمة أو عبارة سودانية، ولا نعرض ليك كلمة عشوائية من المستودع؟"
+        };
       }
-
       if (nq.includes("احصائيات") || nq.includes("كم سجل")) {
-        appendMsg("bot", `حاليًا متاح ${records.length} سجل في المستودع (${pool.length} ضمن الفلاتر المختارة). تحب نبحث عن كلمة معينة ولا نعرض نموذج عشوائي؟`);
-        return;
+        return {
+          text: `عندنا حاليًا ${records.length} سجل في المستودع (${pool.length} ضمن الفلاتر الحالية). تحب نعرض ليك مثال عشوائي ولا تكتب كلمة معينة؟`
+        };
       }
-
       if (nq.includes("عشوائي") || nq.includes("مثال")) {
-        if (!pool.length) {
-          appendMsg("bot", "ما في سجلات مطابقة للفلاتر الحالية. جرّب تغيير الإقليم أو الوحدة.");
-          return;
-        }
+        if (!pool.length) return { text: "ما في سجلات مطابقة للفلاتر الحالية؛ جرّب غيّر الإقليم أو الوحدة." };
         const pick = pool[Math.floor(Math.random() * pool.length)];
-        appendMsg("bot", `لقيت ليك السجل دا من المستودع:\nالكلمة/العبارة: ${getTerm(pick)}\nالمعنى: ${getMeaning(pick)}\nإذا عندك إضافة أو سياق تاني قولي عليهو.`, [pick]);
-        return;
+        return {
+          text: `اخترت ليك السجل دا من المستودع:\nالكلمة/العبارة: ${getTerm(pick)}\nالمعنى: ${getMeaning(pick)}\nبتستعملوها كيف في منطقتكم؟`,
+          matches: [pick]
+        };
       }
-
-      const hits = pool.filter((r) => {
-        const hay = normalize(`${getTerm(r)} ${getMeaning(r)} ${r.example || ""}`);
-        return hay.includes(nq);
-      });
-
+      const hits = pool.filter((r) => normalize(`${getTerm(r)} ${getMeaning(r)} ${r.example || ""}`).includes(nq));
       if (hits.length > 0) {
         const top = hits[0];
-        const extra = hits.length > 1 ? ` ولقيت ${hits.length - 1} سجل تاني قريب من بحثك.` : "";
-        appendMsg("bot", `بناءً على السجلات، "${getTerm(top)}" تعني: ${getMeaning(top)}.${extra} تحب تستفسر عن تفاصيل أكتر ولا ننتقل لكلمة تانية؟`, hits);
-      } else {
-        document.getElementById("termInput").value = q;
-        updatePreview();
-        appendMsg("bot", `ما لقيت تطابق مباشر لـ "${q}" في السجلات الحالية. جهّزت ليك الكلمة في نموذج الاقتراح بالأسفل؛ اكتب معناها وافتح Issue عشان تتم مراجعتها وإضافتها للمستودع.`);
+        const extra = hits.length > 1 ? ` (ولقيت ${hits.length - 1} نتيجة إضافية قريبة).` : ".";
+        return {
+          text: `حسب سجلات المستودع، "${getTerm(top)}" تعني: ${getMeaning(top)}${extra} تحب نواصل في نفس الموضوع ولا نشوف كلمة تانية؟`,
+          matches: hits
+        };
       }
+      document.getElementById("termInput").value = q;
+      updatePreview();
+      document.getElementById("contribDetails").open = true;
+      return {
+        text: `ما لقيت "${q}" في السجلات الحالية، فجهّزتها ليك في صندوق الاقتراح بالأسفل. اكتب معناها وافتح Issue عشان تنضم للمستودع!`
+      };
+    }
+
+    function sendPrompt(raw) {
+      const q = raw.trim();
+      if (!q) return;
+      const sess = currentSession();
+      if (sess.title === "محادثة جديدة") sess.title = q.slice(0, 28);
+      sess.messages.push({ role: "user", text: q });
+      saveSessions();
+      renderSessions();
+      renderMessages();
+      showTyping();
+
+      setTimeout(() => {
+        hideTyping();
+        const ans = craftReply(q);
+        sess.messages.push({ role: "ai", text: ans.text, matches: ans.matches || [] });
+        saveSessions();
+        renderMessages();
+      }, 260);
     }
 
     function buildJsonlObj() {
-      return {
+      const obj = {
         language_code: "apd",
         module: document.getElementById("moduleInput").value,
         region_label: document.getElementById("regionInput").value,
@@ -347,25 +637,45 @@
         example: document.getElementById("exampleInput").value.trim() || undefined,
         license: "CC-BY-SA-4.0"
       };
+      if (!obj.example) delete obj.example;
+      return obj;
     }
 
     function updatePreview() {
-      const obj = buildJsonlObj();
-      if (!obj.example) delete obj.example;
-      document.getElementById("jsonlPreview").textContent = JSON.stringify(obj, null, 2);
+      document.getElementById("jsonlPreview").textContent = JSON.stringify(buildJsonlObj(), null, 2);
     }
 
     document.getElementById("sendBtn").addEventListener("click", () => {
       const inp = document.getElementById("chatInput");
-      replyToUser(inp.value);
+      sendPrompt(inp.value);
       inp.value = "";
     });
 
     document.getElementById("chatInput").addEventListener("keydown", (e) => {
       if (e.key === "Enter") {
-        replyToUser(e.target.value);
+        sendPrompt(e.target.value);
         e.target.value = "";
       }
+    });
+
+    document.querySelectorAll(".chip[data-prompt]").forEach((btn) => {
+      btn.addEventListener("click", () => sendPrompt(btn.dataset.prompt));
+    });
+
+    document.getElementById("newChatBtn").addEventListener("click", () => {
+      createSession();
+      renderSessions();
+      renderMessages();
+    });
+
+    document.getElementById("menuBtn").addEventListener("click", () => {
+      document.getElementById("sidebar").classList.toggle("open");
+    });
+
+    document.getElementById("openContribBtn").addEventListener("click", () => {
+      const det = document.getElementById("contribDetails");
+      det.open = true;
+      det.scrollIntoView({ behavior: "smooth", block: "center" });
     });
 
     for (const id of ["termInput", "meaningInput", "regionInput", "moduleInput", "exampleInput"]) {
@@ -373,15 +683,9 @@
     }
 
     document.getElementById("copyJsonlBtn").addEventListener("click", async () => {
-      const obj = buildJsonlObj();
-      if (!obj.example) delete obj.example;
-      const line = JSON.stringify(obj);
-      try {
-        await navigator.clipboard.writeText(line);
-        alert("تم نسخ سطر JSONL.");
-      } catch (_) {
-        alert(line);
-      }
+      const line = JSON.stringify(buildJsonlObj());
+      try { await navigator.clipboard.writeText(line); alert("تم نسخ سطر JSONL."); }
+      catch (_) { alert(line); }
     });
 
     document.getElementById("issueBtn").addEventListener("click", () => {
@@ -390,7 +694,6 @@
         alert("يرجى إدخال الكلمة أو العبارة والمعنى أولاً.");
         return;
       }
-      if (!obj.example) delete obj.example;
       const title = encodeURIComponent(`[Entry]: ${obj.term}`);
       const body = encodeURIComponent(
         `### Suggested Entry\n- **Term:** ${obj.term}\n- **Meaning:** ${obj.meaning}\n- **Region:** ${obj.region_label}\n- **Module:** ${obj.module}\n\n\`\`\`jsonl\n${JSON.stringify(obj)}\n\`\`\``
@@ -399,6 +702,8 @@
     });
 
     updatePreview();
+    renderSessions();
+    renderMessages();
     loadRepositoryData();
   </script>
 </body>
