@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>قاموس اللهجة السودانية (SLR)</title>
+  <title>مساهمة المفردات السودانية — SLR</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -18,23 +18,23 @@
       margin: 0 auto;
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 14px;
     }
-    .header {
+    .top {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 10px;
       flex-wrap: wrap;
     }
-    h1 { margin: 0; font-size: 1.25rem; }
+    h1 { margin: 0; font-size: 1.2rem; }
     .badge {
       background: #1e293b;
       border: 1px solid #334155;
+      color: #38bdf8;
       padding: 4px 10px;
       border-radius: 999px;
       font-size: 0.8rem;
-      color: #38bdf8;
     }
     .box {
       background: #1e293b;
@@ -45,14 +45,26 @@
       flex-direction: column;
       gap: 10px;
     }
-    .row {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
+    .bubble-bot {
+      background: #0f172a;
+      border-right: 4px solid #38bdf8;
+      padding: 10px 12px;
+      border-radius: 8px;
+      line-height: 1.6;
+      font-size: 0.95rem;
     }
-    input {
+    .summary-card {
+      background: #0f172a;
+      border: 1px solid #475569;
+      border-radius: 10px;
+      padding: 12px;
+      line-height: 1.7;
+      font-size: 0.9rem;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    input, select {
       flex: 1;
-      min-width: 180px;
+      min-width: 170px;
       background: #0f172a;
       color: #f8fafc;
       border: 1px solid #475569;
@@ -65,121 +77,271 @@
       color: #0f172a;
       border: 0;
       border-radius: 8px;
-      padding: 10px 16px;
+      padding: 10px 14px;
       font-weight: 700;
       cursor: pointer;
       font-size: 0.9rem;
     }
-    button.sec {
-      background: #334155;
-      color: #f8fafc;
-    }
+    button.alt { background: #22c55e; color: #052e16; }
+    button.sec { background: #334155; color: #f8fafc; }
+    .status { font-size: 0.88rem; min-height: 20px; }
+    .ok { color: #86efac; }
+    .err { color: #fca5a5; }
     .card {
       background: #0f172a;
       border: 1px solid #334155;
       border-radius: 10px;
-      padding: 12px;
+      padding: 10px 12px;
     }
-    .term { font-weight: 700; color: #38bdf8; font-size: 1rem; }
-    .meaning { margin-top: 4px; line-height: 1.5; }
-    .example { margin-top: 6px; color: #94a3b8; font-size: 0.88rem; }
-    .msg { font-size: 0.88rem; color: #86efac; min-height: 20px; }
+    .term { font-weight: 700; color: #38bdf8; }
+    .muted { color: #94a3b8; font-size: 0.86rem; margin-top: 4px; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="header">
-      <h1>قاموس اللهجة السودانية (SLR)</h1>
-      <span id="statusBadge" class="badge">جاري التحميل...</span>
+    <div class="top">
+      <h1>مساهمة المفردات السودانية (SLR)</h1>
+      <span id="countBadge" class="badge">جاري التحميل...</span>
     </div>
 
+    <!-- بحث سريع -->
     <div class="box">
       <div class="row">
-        <input id="searchInput" type="text" placeholder="ابحث عن كلمة أو عبارة سودانية (مثال: حبابك، زول)..." />
-        <button id="searchBtn" type="button">بحث</button>
+        <input id="searchInput" type="text" placeholder="ابحث عن كلمة قبل إضافتها أو لمعرفة معناها..." />
+        <button id="clearSearchBtn" class="sec" type="button">مسح</button>
       </div>
-      <div id="results"></div>
+      <div id="searchResults"></div>
     </div>
 
+    <!-- نظام المساهمة التفاعلي خطوة بخطوة -->
     <div class="box">
-      <strong>أضف كلمة جديدة</strong>
-      <div class="row">
-        <input id="termInput" type="text" placeholder="الكلمة أو العبارة *" />
-        <input id="meaningInput" type="text" placeholder="المعنى *" />
+      <div id="questionBubble" class="bubble-bot"></div>
+      <div id="stepPreview" class="summary-card" style="display:none;"></div>
+
+      <div id="answerRow" class="row">
+        <input id="answerInput" type="text" placeholder="اكتب إجابتك هنا..." />
+        <button id="nextBtn" type="button">التالي</button>
+        <button id="restartBtn" class="sec" type="button">ابدأ من جديد</button>
       </div>
-      <input id="exampleInput" type="text" placeholder="مثال في جملة (اختياري)" />
-      <div class="row">
-        <button id="addBtn" type="button">أضف الكلمة</button>
-        <button id="issueBtn" class="sec" type="button">إرسال للمراجعة</button>
+
+      <div id="finalActions" class="row" style="display:none;">
+        <button id="saveRepoLocalBtn" class="alt" type="button">حفظ واعتماد في القاموس</button>
+        <button id="sendIssueBtn" type="button">إرسال للمستودع (GitHub Issue)</button>
+        <button id="editAgainBtn" class="sec" type="button">تعديل</button>
       </div>
-      <div id="feedback" class="msg"></div>
+
+      <div id="filterMsg" class="status"></div>
     </div>
   </div>
 
   <script>
-    const LOCAL_KEY = "slr_simple_words_v1";
-    let baseData = [
-      { term: "حبابك عشرة", meaning: "ترحيب سوداني حار يعبر عن الحفاوة والترحاب", example: "حبابك عشرة، البيت نور." },
-      { term: "زول", meaning: "شخص أو إنسان في اللهجة السودانية", example: "الزول ده طيب شديد." }
+    const STORAGE_KEY = "slr_filtered_words_v1";
+    let baseWords = [
+      { term: "حبابك عشرة", meaning: "ترحيب سوداني حار يعبر عن الحفاوة والود", usage: "تُقال عند استقبال الضيف أو لقاء شخص عزيز", example: "حبابك عشرة، البيت نور." },
+      { term: "زول", meaning: "شخص أو إنسان في اللهجة السودانية", usage: "تُستخدم في الحديث اليومي العام والمودة", example: "الزول ده ما بيقصر." }
     ];
-    let localData = JSON.parse(localStorage.getItem(LOCAL_KEY) || "[]");
+    let savedWords = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
 
-    function norm(s) {
+    const steps = [
+      { key: "term", q: "أهلاً بك! ما هي الكلمة أو العبارة السودانية التي تريد إضافتها؟", ph: "مثال: جضيم، كُرّاس، حبابك..." },
+      { key: "meaning", q: "دي معناها شنو؟ اشرحها ببساطة.", ph: "اكتب المعنى أو الشرح..." },
+      { key: "usage", q: "وبتستخدم في شنو؟ (متى أو في أي موقف تُقال؟)", ph: "مثال: تُقال عند التحية أو المجاملة أو في المطبخ..." },
+      { key: "example", q: "أعطِ مثالاً في جملة سودانية (اختياري — يمكنك الضغط على التالي لتخطيه).", ph: "مثال في جملة..." }
+    ];
+
+    let stepIndex = 0;
+    let draft = { term: "", meaning: "", usage: "", example: "" };
+
+    function cleanText(s) {
       return String(s || "")
-        .toLowerCase()
-        .replace(/[أإآ]/g, "ا")
-        .replace(/ى/g, "ي")
-        .replace(/ة/g, "ه")
+        .replace(/[\u064B-\u065F]/g, "")
+        .replace(/\s+/g, " ")
         .trim();
     }
 
-    function allWords() {
-      return [...localData, ...baseData];
+    function normKey(s) {
+      return cleanText(s)
+        .toLowerCase()
+        .replace(/[أإآ]/g, "ا")
+        .replace(/ى/g, "ي")
+        .replace(/ة/g, "ه");
     }
 
-    function renderResults(list, emptyText) {
-      const box = document.getElementById("results");
-      if (!list.length) {
-        box.innerHTML = `<div class="example">${emptyText}</div>`;
-        return;
+    function allWords() {
+      return [...savedWords, ...baseWords];
+    }
+
+    function updateBadge() {
+      document.getElementById("countBadge").textContent = `${allWords().length} كلمة (${savedWords.length} مضافة)`;
+    }
+
+    // فلترة الإدخال في كل خطوة
+    function validateStep(key, rawVal) {
+      const val = cleanText(rawVal);
+      if (key === "term") {
+        if (val.length < 2) return { ok: false, msg: "الفلتر: الكلمة قصيرة جداً، اكتب حرفين على الأقل." };
+        const dup = allWords().some(w => normKey(w.term || w.word || "") === normKey(val));
+        if (dup) return { ok: false, msg: "الفلتر: هذه الكلمة موجودة مسبقاً في القاموس." };
+        return { ok: true, val, msg: "تم قبول الكلمة." };
       }
-      box.innerHTML = list.slice(0, 8).map(item => {
-        const term = item.term || item.word || item.headword || item.text || "كلمة";
-        const meaning = item.meaning || item.gloss || item.definition || item.translation || "";
-        const example = item.example || item.sentence || "";
-        return `
-          <div class="card">
-            <div class="term">${escapeHtml(term)}</div>
-            <div class="meaning">${escapeHtml(meaning)}</div>
-            ${example ? `<div class="example">مثال: ${escapeHtml(example)}</div>` : ""}
-          </div>
+      if (key === "meaning") {
+        if (val.length < 3) return { ok: false, msg: "الفلتر: اكتب معنى أوضح (3 أحرف على الأقل)." };
+        return { ok: true, val, msg: "تم تسجيل المعنى." };
+      }
+      if (key === "usage") {
+        if (val.length < 3) return { ok: false, msg: "الفلتر: وضّح باختصار متى أو كيف تُستخدم." };
+        return { ok: true, val, msg: "تم تسجيل الاستخدام." };
+      }
+      return { ok: true, val, msg: val ? "تمت إضافة المثال." : "تم تخطي المثال." };
+    }
+
+    function renderStep() {
+      const msgEl = document.getElementById("filterMsg");
+      const previewEl = document.getElementById("stepPreview");
+      const answerRow = document.getElementById("answerRow");
+      const finalActions = document.getElementById("finalActions");
+      const bubble = document.getElementById("questionBubble");
+      const inp = document.getElementById("answerInput");
+
+      if (stepIndex < steps.length) {
+        answerRow.style.display = "flex";
+        finalActions.style.display = "none";
+        previewEl.style.display = "none";
+        bubble.textContent = steps[stepIndex].q;
+        inp.placeholder = steps[stepIndex].ph;
+        inp.value = draft[steps[stepIndex].key] || "";
+        inp.focus();
+      } else {
+        answerRow.style.display = "none";
+        finalActions.style.display = "flex";
+        bubble.textContent = "ممتاز! هذه مراجعة الكلمة بعد الفلترة — هل نعتمدها ونرسلها للمستودع؟";
+        previewEl.style.display = "block";
+        previewEl.innerHTML = `
+          <div><strong>الكلمة:</strong> ${escapeHtml(draft.term)}</div>
+          <div><strong>معناها شنو:</strong> ${escapeHtml(draft.meaning)}</div>
+          <div><strong>تستخدم في شنو:</strong> ${escapeHtml(draft.usage)}</div>
+          ${draft.example ? `<div><strong>مثال:</strong> ${escapeHtml(draft.example)}</div>` : `<div class="muted">بدون مثال</div>`}
         `;
-      }).join("");
+      }
+    }
+
+    function setFeedback(text, isErr = false) {
+      const el = document.getElementById("filterMsg");
+      el.textContent = text;
+      el.className = `status ${isErr ? "err" : "ok"}`;
     }
 
     function escapeHtml(s) {
-      return String(s)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
 
-    function doSearch() {
-      const q = norm(document.getElementById("searchInput").value);
-      const list = allWords();
+    function renderSearch() {
+      const q = normKey(document.getElementById("searchInput").value);
+      const box = document.getElementById("searchResults");
       if (!q) {
-        renderResults(list.slice(0, 5), "لا توجد كلمات بعد.");
+        box.innerHTML = "";
         return;
       }
-      const matches = list.filter(item =>
-        norm(`${item.term || ""} ${item.word || ""} ${item.meaning || ""} ${item.gloss || ""} ${item.example || ""}`).includes(q)
+      const hits = allWords().filter(w =>
+        normKey(`${w.term || ""} ${w.word || ""} ${w.meaning || ""} ${w.usage || ""} ${w.example || ""}`).includes(q)
       );
-      renderResults(matches, "لم أجد هذه الكلمة بعد. يمكنك إضافتها بالأسفل.");
+      if (!hits.length) {
+        box.innerHTML = `<div class="muted">ما لقينا "${escapeHtml(document.getElementById("searchInput").value)}" في القاموس — يمكنك إضافتها بالأسفل.</div>`;
+        return;
+      }
+      box.innerHTML = hits.slice(0, 5).map(w => `
+        <div class="card">
+          <div class="term">${escapeHtml(w.term || w.word || "")}</div>
+          <div>${escapeHtml(w.meaning || "")}</div>
+          ${w.usage ? `<div class="muted">الاستخدام: ${escapeHtml(w.usage)}</div>` : ""}
+          ${w.example ? `<div class="muted">مثال: ${escapeHtml(w.example)}</div>` : ""}
+        </div>
+      `).join("");
     }
 
-    async function loadData() {
-      const badge = document.getElementById("statusBadge");
+    function buildRecord() {
+      const rec = {
+        id: "slr-" + Date.now().toString(36),
+        term: draft.term,
+        meaning: draft.meaning,
+        usage: draft.usage,
+        module: "lexicon",
+        region: "sudan_general"
+      };
+      if (draft.example) rec.example = draft.example;
+      return rec;
+    }
+
+    document.getElementById("nextBtn").addEventListener("click", () => {
+      const st = steps[stepIndex];
+      const res = validateStep(st.key, document.getElementById("answerInput").value);
+      if (!res.ok) {
+        setFeedback(res.msg, true);
+        return;
+      }
+      draft[st.key] = res.val;
+      setFeedback(res.msg, false);
+      stepIndex += 1;
+      renderStep();
+    });
+
+    document.getElementById("answerInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        document.getElementById("nextBtn").click();
+      }
+    });
+
+    document.getElementById("restartBtn").addEventListener("click", () => {
+      draft = { term: "", meaning: "", usage: "", example: "" };
+      stepIndex = 0;
+      setFeedback("تمت إعادة البدء.");
+      renderStep();
+    });
+
+    document.getElementById("editAgainBtn").addEventListener("click", () => {
+      stepIndex = 0;
+      renderStep();
+    });
+
+    document.getElementById("saveRepoLocalBtn").addEventListener("click", () => {
+      const rec = buildRecord();
+      savedWords.unshift(rec);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(savedWords.slice(0, 300)));
+      updateBadge();
+      setFeedback(`تم حفظ "${rec.term}" بعد الفلترة في القاموس المحلي!`);
+      draft = { term: "", meaning: "", usage: "", example: "" };
+      stepIndex = 0;
+      renderStep();
+    });
+
+    document.getElementById("sendIssueBtn").addEventListener("click", () => {
+      const rec = buildRecord();
+      if (!savedWords.some(w => normKey(w.term) === normKey(rec.term))) {
+        savedWords.unshift(rec);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(savedWords.slice(0, 300)));
+        updateBadge();
+      }
+      const line = JSON.stringify(rec);
+      const title = encodeURIComponent(`Approved word submission: ${rec.term}`);
+      const body = encodeURIComponent(
+        `### مساهمة مفردة جديدة (مفلترة)\n` +
+        `- **الكلمة:** ${rec.term}\n` +
+        `- **معناها شنو:** ${rec.meaning}\n` +
+        `- **تستخدم في شنو:** ${rec.usage}\n` +
+        (rec.example ? `- **مثال:** ${rec.example}\n` : ``) +
+        `\n\`\`\`jsonl\n${line}\n\`\`\``
+      );
+      window.open(`https://github.com/sudan-ai-lab/sudanese-language-repository/issues/new?title=${title}&body=${body}`, "_blank");
+    });
+
+    document.getElementById("searchInput").addEventListener("input", renderSearch);
+    document.getElementById("clearSearchBtn").addEventListener("click", () => {
+      document.getElementById("searchInput").value = "";
+      renderSearch();
+    });
+
+    async function loadBaseWords() {
       const files = ["lexicon.jsonl", "lexicon_batch_07_08.jsonl", "seed_entries.jsonl", "corpus.jsonl", "cultural_knowledge.jsonl", "translation.jsonl"];
       const loaded = [];
       for (const f of files) {
@@ -195,51 +357,12 @@
           } catch (_) {}
         }
       }
-      if (loaded.length) baseData = loaded;
-      badge.textContent = `${allWords().length} كلمة`;
-      doSearch();
+      if (loaded.length) baseWords = loaded;
+      updateBadge();
     }
 
-    document.getElementById("searchBtn").addEventListener("click", doSearch);
-    document.getElementById("searchInput").addEventListener("input", doSearch);
-
-    document.getElementById("addBtn").addEventListener("click", () => {
-      const term = document.getElementById("termInput").value.trim();
-      const meaning = document.getElementById("meaningInput").value.trim();
-      const example = document.getElementById("exampleInput").value.trim();
-      const fb = document.getElementById("feedback");
-      if (!term || !meaning) {
-        fb.textContent = "اكتب الكلمة والمعنى أولاً.";
-        return;
-      }
-      const entry = example ? { term, meaning, example } : { term, meaning };
-      localData.unshift(entry);
-      localStorage.setItem(LOCAL_KEY, JSON.stringify(localData.slice(0, 200)));
-      document.getElementById("statusBadge").textContent = `${allWords().length} كلمة`;
-      document.getElementById("termInput").value = "";
-      document.getElementById("meaningInput").value = "";
-      document.getElementById("exampleInput").value = "";
-      fb.textContent = `تمت إضافة "${term}" بنجاح.`;
-      document.getElementById("searchInput").value = term;
-      doSearch();
-    });
-
-    document.getElementById("issueBtn").addEventListener("click", () => {
-      const term = document.getElementById("termInput").value.trim();
-      const meaning = document.getElementById("meaningInput").value.trim();
-      const example = document.getElementById("exampleInput").value.trim();
-      const fb = document.getElementById("feedback");
-      if (!term || !meaning) {
-        fb.textContent = "اكتب الكلمة والمعنى أولاً قبل الإرسال.";
-        return;
-      }
-      const line = JSON.stringify(example ? { term, meaning, example } : { term, meaning });
-      const title = encodeURIComponent(`New word: ${term}`);
-      const body = encodeURIComponent(`\`\`\`jsonl\n${line}\n\`\`\``);
-      window.open(`https://github.com/sudan-ai-lab/sudanese-language-repository/issues/new?title=${title}&body=${body}`, "_blank");
-    });
-
-    loadData();
+    renderStep();
+    loadBaseWords();
   </script>
 </body>
 </html>
