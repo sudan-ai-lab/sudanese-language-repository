@@ -27,3 +27,6 @@ Thumbs.db
 .idea/
 *.swp
 data/benchmarks/
+data/processed/
+outputs/
+*.jsonl.bak
