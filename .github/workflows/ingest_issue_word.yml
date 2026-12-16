@@ -1,0 +1,85 @@
+name: Ingest Filtered Community Word
+
+on:
+  issues:
+    types: [opened, labeled]
+
+jobs:
+  ingest:
+    if: github.event.issue.state == 'open' && contains(github.event.issue.labels.*.name, 'slr-word')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Filter and append word to data/public/community_words.jsonl
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          python3 - << 'PY'
+          import json, os, re
+          from pathlib import Path
+
+          body = os.environ.get("ISSUE_BODY", "")
+          m = re.search(r"```jsonl\s*(\{.*?\})\s*```", body, re.S)
+          if not m:
+              raise SystemExit("لم يتم العثور على كتلة JSONL صالحة في نص الـ Issue.")
+
+          rec = json.loads(m.group(1))
+          term = " ".join(str(rec.get("term", "")).split()).strip()
+          meaning = " ".join(str(rec.get("meaning", "")).split()).strip()
+          usage = " ".join(str(rec.get("usage", "")).split()).strip()
+
+          if len(term) < 2 or len(meaning) < 3 or len(usage) < 3:
+              raise SystemExit("البيانات لم تجتز الفلتر (نقص في الكلمة أو المعنى أو الاستخدام).")
+
+          clean_rec = {
+              "id": rec.get("id") or f"slr-{abs(hash(term)) % 10**8}",
+              "term": term,
+              "meaning": meaning,
+              "usage": usage,
+              "module": rec.get("module") or "lexicon",
+              "region": rec.get("region") or "sudan_general",
+          }
+          if rec.get("example"):
+              clean_rec["example"] = " ".join(str(rec["example"]).split()).strip()
+
+          pub_dir = Path("data/public")
+          pub_dir.mkdir(parents=True, exist_ok=True)
+          out_path = pub_dir / "community_words.jsonl"
+
+          seen_terms = set()
+          for p in pub_dir.glob("*.jsonl"):
+              for line in p.read_text(encoding="utf-8").splitlines():
+                  if line.strip():
+                      try:
+                          d = json.loads(line)
+                          t = " ".join(str(d.get("term") or d.get("word") or "").split()).strip().lower()
+                          if t:
+                              seen_terms.add(t)
+                      except Exception:
+                          pass
+
+          if clean_rec["term"].lower() in seen_terms:
+              raise SystemExit("الكلمة موجودة مسبقاً في المستودع.")
+
+          with out_path.open("a", encoding="utf-8") as f:
+              f.write(json.dumps(clean_rec, ensure_ascii=False) + "\n")
+          print("تمت إضافة الكلمة بنجاح:", clean_rec["term"])
+          PY
+
+      - name: Commit and push to main
+        run: |
+          git config user.name "slr-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add data/public/community_words.jsonl
+          git diff --cached --quiet || (git commit -m "Add filtered community word from Issue #${{ github.event.issue.number }}" && git push origin main)
