@@ -1,6 +1,6 @@
 import argparse
-import os
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -13,8 +13,8 @@ def pick_field(rec: dict[str, Any], keys: tuple[str, ...]) -> str:
     return ""
 
 
-def build_sft_rows(records: list[dict[str, Any]]) -> list[dict[str, str]]:
-    rows: list[dict[str, str]] = []
+def build_sft_rows(records: list[dict[str, Any]], include_messages: bool = True) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = []
     seen_pairs: set[tuple[str, str]] = set()
 
     for rec in records:
@@ -36,21 +36,35 @@ def build_sft_rows(records: list[dict[str, Any]]) -> list[dict[str, str]]:
         answer_parts = [f"المعنى: {meaning}"]
         if example:
             answer_parts.append(f"مثال سياقي: {example}")
+        output_text = "\n".join(answer_parts)
 
-        rows.append({
+        row: dict[str, Any] = {
             "instruction": instruction,
             "input": term,
-            "output": "\n".join(answer_parts),
-        })
+            "output": output_text,
+        }
+
+        if include_messages:
+            row["messages"] = [
+                {
+                    "role": "system",
+                    "content": "أنت مساعد لغوي متخصص في اللهجة السودانية (apd) لمستودع SLR المفتوح.",
+                },
+                {"role": "user", "content": instruction},
+                {"role": "assistant", "content": output_text},
+            ]
+
+        rows.append(row)
 
     return rows
 
 
 def main() -> None:
+    default_tmp = str(Path(os.environ.get("PREFIX", ".")) / "tmp" / "slr_sft_train.jsonl")
     parser = argparse.ArgumentParser(description="Convert SLR public JSONL records into SFT JSONL dataset.")
     parser.add_argument("--public-dir", default="data/public", help="Directory with public JSONL files")
-    default_tmp = str(Path(os.environ.get("PREFIX", ".")) / "tmp" / "slr_sft_train.jsonl")
     parser.add_argument("--output", default=default_tmp, help="Output SFT JSONL file path")
+    parser.add_argument("--no-messages", action="store_true", help="Omit chat messages field from output rows")
     args = parser.parse_args()
 
     pub_dir = Path(args.public_dir)
@@ -64,7 +78,7 @@ def main() -> None:
                         continue
                     all_records.append(json.loads(line))
 
-    sft_rows = build_sft_rows(all_records)
+    sft_rows = build_sft_rows(all_records, include_messages=not args.no_messages)
     out_path = Path(args.output)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with out_path.open("w", encoding="utf-8") as f:
