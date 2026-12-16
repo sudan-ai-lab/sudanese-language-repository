@@ -1,3 +1,5 @@
+> 💬 **جرّب المحادثة واستقطاب الكلمات مباشرة:** [افتح واجهة SLR التفاعلية](https://sudan-ai-lab.github.io/sudanese-language-repository/)
+
 # Sudanese Language Repository (SLR)
 
 مستودع بيانات وأدوات معالجة وبحث وتصدير للغة العربية السودانية (`apd`) مصمم للعمل بكفاءة باستخدام مكتبة Python القياسية دون تبعيات ثقيلة أو بناء معقّد في بيئات مثل Termux.
