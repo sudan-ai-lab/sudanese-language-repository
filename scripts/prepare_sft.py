@@ -1,91 +1,125 @@
 import argparse
 import json
-import os
+import random
 from pathlib import Path
-from typing import Any
 
 
-def pick_field(rec: dict[str, Any], keys: tuple[str, ...]) -> str:
-    for k in keys:
-        val = rec.get(k)
-        if isinstance(val, str) and val.strip():
-            return val.strip()
-    return ""
+def clean_str(val) -> str:
+    return " ".join(str(val or "").split()).strip()
 
 
-def build_sft_rows(records: list[dict[str, Any]], include_messages: bool = True) -> list[dict[str, Any]]:
-    rows: list[dict[str, Any]] = []
-    seen_pairs: set[tuple[str, str]] = set()
-
-    for rec in records:
-        term = pick_field(rec, ("term", "raw_text", "word", "phrase", "text"))
-        meaning = pick_field(rec, ("meaning", "translation_text", "gloss", "definition"))
-        if not term or not meaning:
-            continue
-
-        region = pick_field(rec, ("region_label", "region")) or "sudan_general"
-        module = pick_field(rec, ("module",)) or "lexicon"
-        example = pick_field(rec, ("example", "context", "usage_example"))
-
-        key = (term, meaning)
-        if key in seen_pairs:
-            continue
-        seen_pairs.add(key)
-
-        instruction = f"اشرح معنى واستخدام المفردة أو العبارة السودانية التالية ({region} · {module}): {term}"
-        answer_parts = [f"المعنى: {meaning}"]
-        if example:
-            answer_parts.append(f"مثال سياقي: {example}")
-        output_text = "\n".join(answer_parts)
-
-        row: dict[str, Any] = {
-            "instruction": instruction,
-            "input": term,
-            "output": output_text,
-        }
-
-        if include_messages:
-            row["messages"] = [
-                {
-                    "role": "system",
-                    "content": "أنت مساعد لغوي متخصص في اللهجة السودانية (apd) لمستودع SLR المفتوح.",
-                },
-                {"role": "user", "content": instruction},
-                {"role": "assistant", "content": output_text},
-            ]
-
-        rows.append(row)
-
-    return rows
+def norm_key(val: str) -> str:
+    s = clean_str(val).lower()
+    for a, b in [("أ", "ا"), ("إ", "ا"), ("آ", "ا"), ("ى", "ي"), ("ة", "ه")]:
+        s = s.replace(a, b)
+    return s
 
 
-def main() -> None:
-    default_tmp = str(Path(os.environ.get("PREFIX", ".")) / "tmp" / "slr_sft_train.jsonl")
-    parser = argparse.ArgumentParser(description="Convert SLR public JSONL records into SFT JSONL dataset.")
-    parser.add_argument("--public-dir", default="data/public", help="Directory with public JSONL files")
-    parser.add_argument("--output", default=default_tmp, help="Output SFT JSONL file path")
-    parser.add_argument("--no-messages", action="store_true", help="Omit chat messages field from output rows")
+def extract_record(obj: dict) -> dict | None:
+    term = clean_str(
+        obj.get("term")
+        or obj.get("word")
+        or obj.get("headword")
+        or obj.get("phrase")
+        or obj.get("text")
+    )
+    meaning = clean_str(
+        obj.get("meaning")
+        or obj.get("gloss")
+        or obj.get("definition")
+        or obj.get("translation")
+    )
+    usage = clean_str(
+        obj.get("usage") or obj.get("context") or "تُستخدم في الحديث اليومي السوداني"
+    )
+    example = clean_str(obj.get("example") or obj.get("sentence"))
+    region = clean_str(obj.get("region") or "sudan_general")
+    topic = clean_str(obj.get("topic") or obj.get("module") or "lexicon")
+
+    if len(term) < 2 or not meaning:
+        return None
+
+    answer_parts = [f"المعنى: {meaning}."]
+    if usage:
+        u_clean = usage.removeprefix("يُستخدم في ").strip()
+        answer_parts.append(f"الاستخدام: {u_clean}.")
+    if example:
+        answer_parts.append(f"مثال: {example}")
+
+    instruction = f"اشرح معنى وكيفية استخدام المفردة أو العبارة السودانية التالية: «{term}»"
+    if region and region != "sudan_general":
+        instruction += f" (الإقليم: {region})"
+
+    output_text = " ".join(answer_parts)
+
+    return {
+        "id": clean_str(obj.get("id")) or f"sft-{abs(hash(norm_key(term))) % 10**9}",
+        "term": term,
+        "topic": topic,
+        "region": region,
+        "instruction": instruction,
+        "input": "",
+        "output": output_text,
+        "messages": [
+            {"role": "user", "content": instruction},
+            {"role": "assistant", "content": output_text},
+        ],
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Prepare SFT dataset from SLR public JSONL files.")
+    parser.add_argument("--input-dir", default="data/public", help="Directory containing public JSONL files")
+    parser.add_argument("--output-dir", default="data/processed", help="Directory for SFT train/val outputs")
+    parser.add_argument("--val-ratio", type=float, default=0.1, help="Validation split ratio")
+    parser.add_argument("--seed", type=int, default=42, help="Random seed")
     args = parser.parse_args()
 
-    pub_dir = Path(args.public_dir)
-    all_records: list[dict[str, Any]] = []
-    if pub_dir.exists():
-        for path in sorted(pub_dir.glob("*.jsonl")):
-            with path.open("r", encoding="utf-8") as f:
-                for line in f:
-                    line = line.strip()
-                    if not line:
-                        continue
-                    all_records.append(json.loads(line))
+    in_dir = Path(args.input_dir)
+    out_dir = Path(args.output_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
 
-    sft_rows = build_sft_rows(all_records, include_messages=not args.no_messages)
-    out_path = Path(args.output)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    with out_path.open("w", encoding="utf-8") as f:
-        for row in sft_rows:
+    seen = set()
+    samples = []
+
+    for p in sorted(in_dir.glob("*.jsonl")):
+        for line in p.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                obj = json.loads(line)
+            except Exception:
+                continue
+            rec = extract_record(obj)
+            if not rec:
+                continue
+            key = norm_key(rec["term"])
+            if key in seen:
+                continue
+            seen.add(key)
+            samples.append(rec)
+
+    rng = random.Random(args.seed)
+    rng.shuffle(samples)
+
+    val_size = max(1, int(len(samples) * args.val_ratio)) if len(samples) > 10 else 0
+    val_samples = samples[:val_size]
+    train_samples = samples[val_size:]
+
+    train_path = out_dir / "sft_train.jsonl"
+    val_path = out_dir / "sft_val.jsonl"
+
+    with train_path.open("w", encoding="utf-8") as f:
+        for row in train_samples:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
-    print(f"Loaded {len(all_records)} public records -> generated {len(sft_rows)} SFT training rows at {out_path}")
+    with val_path.open("w", encoding="utf-8") as f:
+        for row in val_samples:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+    print(f"إجمالي العينات الفريدة الجاهزة لـ SFT: {len(samples)}")
+    print(f"التدريب (sft_train.jsonl): {len(train_samples)} | التحقق (sft_val.jsonl): {len(val_samples)}")
 
 
 if __name__ == "__main__":
