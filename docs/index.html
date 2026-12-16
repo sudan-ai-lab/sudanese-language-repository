@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SLR Chat — محادثة واستكشاف مستودع اللهجة السودانية (apd)</title>
+  <style>
+    :root {
+      --bg: #0b1318;
+      --panel: #122028;
+      --panel-2: #172933;
+      --text: #eef5f7;
+      --muted: #9eb3bc;
+      --accent: #d49b35;
+      --accent-2: #1fa37c;
+      --border: #253b47;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    header {
+      background: linear-gradient(135deg, #0f1d24, #172d38);
+      border-bottom: 1px solid var(--border);
+      padding: 18px 20px;
+    }
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 18px;
+    }
+    h1 { margin: 0 0 6px; font-size: 1.35rem; color: #fff; }
+    .sub { color: var(--muted); font-size: 0.92rem; margin: 0; }
+    .badge {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      background: rgba(212, 155, 53, 0.16);
+      color: #f3c46b;
+      border: 1px solid rgba(212, 155, 53, 0.35);
+    }
+    .filters {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    select, input, textarea, button {
+      font-family: inherit;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      padding: 10px 12px;
+      font-size: 0.95rem;
+    }
+    button {
+      cursor: pointer;
+      background: var(--accent-2);
+      border-color: var(--accent-2);
+      color: #fff;
+      font-weight: 600;
+    }
+    button:hover { filter: brightness(1.08); }
+    button.secondary {
+      background: var(--panel-2);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    .chat-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      min-height: 320px;
+      max-height: 480px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .msg {
+      padding: 12px 14px;
+      border-radius: 12px;
+      max-width: 92%;
+    }
+    .msg.user {
+      align-self: flex-start;
+      background: #1d3542;
+      border: 1px solid #2d4f61;
+    }
+    .msg.bot {
+      align-self: flex-end;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+    .sources {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    .composer {
+      display: flex;
+      gap: 8px;
+    }
+    .composer input { flex: 1; }
+    .contribute-card {
+      margin-top: 18px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .contribute-card h2 { margin: 0 0 8px; font-size: 1.1rem; color: #f3c46b; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    textarea { width: 100%; min-height: 76px; margin-bottom: 10px; }
+    pre {
+      background: #091014;
+      border: 1px solid var(--border);
+      padding: 10px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-size: 0.82rem;
+      direction: ltr;
+      text-align: left;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    a.btn-link {
+      display: inline-block;
+      text-decoration: none;
+      background: var(--accent);
+      color: #111;
+      font-weight: 700;
+      padding: 10px 14px;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <h1>مستودع اللهجة السودانية (SLR) — محادثة واستقطاب الكلمات</h1>
+      <p class="sub">استعلام مباشر مبني على سجلات المستودع (<code>apd</code> • CC-BY-SA-4.0) مع إمكانية اقتراح مفردات جديدة للمراجعة</p>
+      <span class="badge" id="statusBadge">جاري تحميل السجلات...</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="filters">
+      <select id="regionFilter">
+        <option value="">كل الأقاليم (All Regions)</option>
+        <option value="sudan_general">sudan_general</option>
+        <option value="central_sudan">central_sudan</option>
+        <option value="northern_sudan">northern_sudan</option>
+        <option value="gezira">gezira</option>
+        <option value="eastern_sudan">eastern_sudan</option>
+        <option value="kordofan">kordofan</option>
+        <option value="darfur">darfur</option>
+      </select>
+
+      <select id="moduleFilter">
+        <option value="">كل الوحدات (All Modules)</option>
+        <option value="lexicon">lexicon</option>
+        <option value="corpus">corpus</option>
+        <option value="cultural_knowledge">cultural_knowledge</option>
+        <option value="translation">translation</option>
+      </select>
+    </div>
+
+    <div class="chat-box" id="chatBox">
+      <div class="msg bot">
+        حبابك عشرة! اسألني عن أي كلمة أو عبارة أو مثل سوداني من سجلات المستودع، وإذا لم تجد كلمة معينة يمكنك إضافتها كمسودة للمراجعة من النموذج بالأسفل.
+      </div>
+    </div>
+
+    <form class="composer" id="chatForm">
+      <input id="chatInput" type="text" placeholder="اكتب كلمة أو سؤالاً، مثال: حبابك، نفير، زول..." required />
+      <button type="submit">إرسال</button>
+    </form>
+
+    <section class="contribute-card" id="contributeSection">
+      <h2>اقتراح كلمة أو عبارة جديدة للمراجعة</h2>
+      <p class="sub" style="margin-bottom: 12px;">
+        يتم تجهيز السجل بصيغة <code>JSONL</code> وفتح طلب <code>GitHub Issue</code> للمراجعة دون تعديل البيانات العامة مباشرة.
+      </p>
+
+      <div class="grid-2">
+        <input id="newTerm" type="text" placeholder="الكلمة أو العبارة السودانية *" />
+        <input id="newMeaning" type="text" placeholder="المعنى أو الشرح / الترجمة *" />
+        <select id="newRegion">
+          <option value="sudan_general">sudan_general</option>
+          <option value="central_sudan">central_sudan</option>
+          <option value="northern_sudan">northern_sudan</option>
+          <option value="gezira">gezira</option>
+          <option value="eastern_sudan">eastern_sudan</option>
+          <option value="kordofan">kordofan</option>
+          <option value="darfur">darfur</option>
+        </select>
+        <select id="newModule">
+          <option value="lexicon">lexicon</option>
+          <option value="corpus">corpus</option>
+          <option value="cultural_knowledge">cultural_knowledge</option>
+          <option value="translation">translation</option>
+        </select>
+      </div>
+
+      <textarea id="newContext" placeholder="مثال سياقي أو ملاحظات إضافية (اختياري)"></textarea>
+      <pre id="jsonlPreview">{}</pre>
+
+      <div class="actions">
+        <button type="button" class="secondary" id="copyJsonlBtn">نسخ سطر JSONL</button>
+        <a class="btn-link" id="issueLink" href="#" target="_blank" rel="noopener noreferrer">فتح Issue للمراجعة على GitHub</a>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const REPO_OWNER = "sudan-ai-lab";
+    const REPO_NAME = "sudanese-language-repository";
+
+    const FALLBACK_RECORDS = [
+      {
+        id: "slr_lex_00001",
+        term: "حبابك",
+        meaning: "ترحيب ودود ومألوف في اللهجة السودانية بمعنى أهلاً بك ومرحباً",
+        region_label: "sudan_general",
+        module: "lexicon"
+      },
+      {
+        id: "slr_cul_00001",
+        term: "النفير",
+        meaning: "تعاون جماعي وتطوعي لأداء عمل مشترك كالحصاد أو البناء أو إغاثة المجتمع",
+        region_label: "sudan_general",
+        module: "cultural_knowledge"
+      },
+      {
+        id: "slr_lex_00002",
+        term: "زول",
+        meaning: "شخص أو إنسان، وتُستخدم في سياقات متعددة بحسب نبرة الحديث والسياق",
+        region_label: "sudan_general",
+        module: "lexicon"
+      }
+    ];
+
+    let records = [...FALLBACK_RECORDS];
+
+    function normalizeArabic(str) {
+      return (str || "")
+        .toLowerCase()
+        .replace(/[\u064B-\u065F\u0670]/g, "")
+        .trim();
+    }
+
+    function parseCsvLine(line) {
+      const result = [];
+      let cur = "";
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === "," && !inQuotes) {
+          result.push(cur);
+          cur = "";
+        } else {
+          cur += ch;
+        }
+      }
+      result.push(cur);
+      return result;
+    }
+
+    async function loadDataset() {
+      const badge = document.getElementById("statusBadge");
+      try {
+        const res = await fetch("../data/slr_public_dataset.csv");
+        if (!res.ok) throw new Error("CSV not found");
+        const text = await res.text();
+        const lines = text.split(/\r?\n/).filter(Boolean);
+        if (lines.length > 1) {
+          const headers = parseCsvLine(lines[0]).map(h => h.trim());
+          const loaded = [];
+          for (let i = 1; i < lines.length; i++) {
+            const cols = parseCsvLine(lines[i]);
+            const obj = {};
+            headers.forEach((h, idx) => { obj[h] = (cols[idx] || "").trim(); });
+            if (obj.term || obj.text || obj.meaning) loaded.push(obj);
+          }
+          if (loaded.length > 0) {
+            records = loaded;
+            badge.textContent = `تم تحميل ${records.length} سجلاً من slr_public_dataset.csv`;
+            return;
+          }
+        }
+      } catch (_) {}
+      badge.textContent = `وضع العرض التجريبي (${records.length} سجلات) — أضف data/slr_public_dataset.csv لتحميل كامل البيانات`;
+    }
+
+    function searchRecords(query, region, mod) {
+      const q = normalizeArabic(query);
+      const terms = q.split(/\s+/).filter(Boolean);
+
+      return records
+        .filter(r => (!region || r.region_label === region) && (!mod || r.module === mod))
+        .map(r => {
+          const hay = normalizeArabic(
+            [r.id, r.term, r.word, r.text, r.meaning, r.translation, r.context, r.region_label, r.module].join(" ")
+          );
+          let score = 0;
+          if (q && hay.includes(q)) score += 5;
+          for (const t of terms) {
+            if (hay.includes(t)) score += 2;
+          }
+          return { score, r };
+        })
+        .filter(x => x.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 6)
+        .map(x => x.r);
+    }
+
+    function appendMessage(role, htmlText, sources = [], suggestQuery = "") {
+      const box = document.getElementById("chatBox");
+      const div = document.createElement("div");
+      div.className = `msg ${role}`;
+      div.innerHTML = htmlText;
+
+      if (sources.length > 0) {
+        const srcHtml = sources
+          .map(s => `• <strong>${s.id || "record"}</strong> [${s.module || "-"} / ${s.region_label || "-"}]: ${s.term || s.text || ""} — ${s.meaning || s.translation || ""}`)
+          .join("<br>");
+        const srcDiv = document.createElement("div");
+        srcDiv.className = "sources";
+        srcDiv.innerHTML = `<strong>السجلات المرجعية المستخدمة:</strong><br>${srcHtml}`;
+        div.appendChild(srcDiv);
+      } else if (role === "bot" && suggestQuery) {
+        const promptDiv = document.createElement("div");
+        promptDiv.className = "sources";
+        promptDiv.innerHTML = `لم أجد تطابقاً مباشراً لـ "<strong>${suggestQuery}</strong>" في السجلات الحالية. يمكنك تعبئة نموذج الاقتراح بالأسفل للمساهمة بها.`;
+        div.appendChild(promptDiv);
+        document.getElementById("newTerm").value = suggestQuery;
+        updateContributionPreview();
+      }
+
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function buildJsonlEntry() {
+      const term = document.getElementById("newTerm").value.trim();
+      const meaning = document.getElementById("newMeaning").value.trim();
+      const region_label = document.getElementById("newRegion").value;
+      const moduleName = document.getElementById("newModule").value;
+      const context = document.getElementById("newContext").value.trim();
+
+      const entry = {
+        language_code: "apd",
+        module: moduleName,
+        region_label: region_label,
+        term: term,
+        meaning: meaning,
+        license: "CC-BY-SA-4.0"
+      };
+      if (context) entry.context = context;
+      return entry;
+    }
+
+    function updateContributionPreview() {
+      const entry = buildJsonlEntry();
+      const jsonlStr = JSON.stringify(entry, null, 2);
+      document.getElementById("jsonlPreview").textContent = jsonlStr;
+
+      const title = encodeURIComponent(`[Entry]: ${entry.term || "New Sudanese Arabic Entry"}`);
+      const body = encodeURIComponent(
+        `### Suggested SLR Entry\n\n\`\`\`jsonl\n${JSON.stringify(entry)}\n\`\`\`\n\n- Region: ${entry.region_label}\n- Module: ${entry.module}\n- License: CC-BY-SA-4.0`
+      );
+      document.getElementById("issueLink").href =
+        `https://github.com/${REPO_OWNER}/${REPO_NAME}/issues/new?title=${title}&body=${body}&labels=data-submission`;
+    }
+
+    document.getElementById("chatForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = document.getElementById("chatInput");
+      const q = input.value.trim();
+      if (!q) return;
+
+      const region = document.getElementById("regionFilter").value;
+      const mod = document.getElementById("moduleFilter").value;
+
+      appendMessage("user", q);
+      const matches = searchRecords(q, region, mod);
+
+      if (matches.length === 0) {
+        appendMessage(
+          "bot",
+          "لا تتوفر حالياً سجلات مطابقة بدقة لهذا الاستعلام ضمن الفلاتر المحددة دون تخمين خارج البيانات.",
+          [],
+          q
+        );
+      } else {
+        const summary = matches
+          .slice(0, 3)
+          .map(m => `<strong>${m.term || m.text || m.id}:</strong> ${m.meaning || m.translation || m.context || "مسجل في المستودع"}`)
+          .join("<br>");
+        appendMessage("bot", `بناءً على سجلات المستودع المطابقة:<br>${summary}`, matches);
+      }
+
+      input.value = "";
+    });
+
+    ["newTerm", "newMeaning", "newRegion", "newModule", "newContext"].forEach(id => {
+      document.getElementById(id).addEventListener("input", updateContributionPreview);
+      document.getElementById(id).addEventListener("change", updateContributionPreview);
+    });
+
+    document.getElementById("copyJsonlBtn").addEventListener("click", async () => {
+      const compactLine = JSON.stringify(buildJsonlEntry());
+      try {
+        await navigator.clipboard.writeText(compactLine);
+        document.getElementById("copyJsonlBtn").textContent = "تم النسخ ✓";
+        setTimeout(() => {
+          document.getElementById("copyJsonlBtn").textContent = "نسخ سطر JSONL";
+        }, 1800);
+      } catch (_) {}
+    });
+
+    loadDataset();
+    updateContributionPreview();
+  </script>
+</body>
+</html>
