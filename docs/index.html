@@ -340,6 +340,12 @@
     </section>
 
     <section class="card">
+            <div class="row">
+        <button id="randomWordBtn" class="btn-ghost" type="button">كلمة عشوائية للإلهام</button>
+        <button id="exportJsonlBtn" class="btn-ghost" type="button">تصدير JSONL للمضافات</button>
+      </div>
+      <div id="randomBox" class="preview-box" style="display:none;"></div>
+
       <div class="chips" id="topicChips">
         <button class="chip active" type="button" data-topic="عام" data-prompt="اكتب الكلمة أو العبارة السودانية التي تريد إضافتها:">كلمة عامة</button>
         <button class="chip" type="button" data-topic="ترحيب ومجاملة" data-prompt="اكتب كلمة أو عبارة ترحيب ومجاملة سودانية:">ترحيب ومجاملة</button>
@@ -382,6 +388,7 @@
       <div class="row">
         <button id="copyPageLinkBtn" class="btn-gold" type="button">نسخ رابط الصفحة للمشاركة</button>
         <button id="nativeShareBtn" class="btn-ghost" type="button">مشاركة سريعة</button>
+        <a href="https://github.com/sudan-ai-lab/sudanese-language-repository" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;padding:10px 14px;border-radius:10px;background:var(--surface-2);color:var(--ink);border:1px solid var(--line);text-decoration:none;font-weight:700;font-size:0.86rem;">مستودع GitHub</a>
       </div>
       <div id="shareFeedback" class="status"></div>
     </footer>
@@ -696,6 +703,42 @@
       } catch (_) {
         setShareStatus("انسخ رابط الصفحة من شريط العنوان وشاركه مع أصحابك: ساهم معانا!", false);
       }
+    });
+
+
+    document.getElementById("randomWordBtn").addEventListener("click", () => {
+      const pool = allWords();
+      const box = document.getElementById("randomBox");
+      if (!pool.length) return;
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      const term = pick.term || pick.word || pick.headword || pick.text || "مفردة سودانية";
+      const meaning = pick.meaning || pick.gloss || pick.definition || "معنى مسجل في المستودع";
+      const usage = pick.usage || "";
+      box.style.display = "block";
+      box.innerHTML = `
+        <div><strong style="color:#fde047;">كلمة من القاموس:</strong> ${escapeHtml(term)}</div>
+        <div><strong>المعنى:</strong> ${escapeHtml(meaning)}</div>
+        ${usage ? `<div class="muted">الاستخدام: ${escapeHtml(usage)}</div>` : ""}
+        <div class="muted">هل تعرف كلمة قريبة منها أو استخداماً مختلفاً في منطقتك؟ أضفها بالأسفل!</div>
+      `;
+    });
+
+    document.getElementById("exportJsonlBtn").addEventListener("click", () => {
+      if (!savedWords.length) {
+        setFeedback("لا توجد كلمات مضافة محلياً لتصديرها بعد.", true);
+        return;
+      }
+      const content = savedWords.map(w => JSON.stringify(w)).join("\n") + "\n";
+      const blob = new Blob([content], { type: "application/jsonl;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "slr_community_words.jsonl";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setFeedback(`تم تصدير ${savedWords.length} كلمة في ملف slr_community_words.jsonl.`);
     });
 
     loadBaseWords();
