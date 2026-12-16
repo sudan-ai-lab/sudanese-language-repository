@@ -63,6 +63,16 @@ jobs:
             echo "scripts/deduplicate.py not found; skipping."
           fi
 
+      - name: Verify SFT dataset preparation script
+        run: |
+          if [ -f "scripts/prepare_sft.py" ]; then
+            python3 scripts/prepare_sft.py --public-dir data/public --output /tmp/ci_sft_train.jsonl
+            test -s /tmp/ci_sft_train.jsonl
+            echo "prepare_sft.py generated a non-empty SFT dataset."
+          else
+            echo "scripts/prepare_sft.py not found; skipping."
+          fi
+
       - name: Run unit tests if present
         run: |
           if [ -d "tests" ]; then
