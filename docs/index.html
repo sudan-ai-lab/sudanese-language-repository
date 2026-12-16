@@ -479,33 +479,56 @@
     const getMeaning = (r) => r.meaning || r.translation_text || r.gloss || r.definition || "";
 
     async function loadRepositoryData() {
-      const sources = [
-        "./data/public/lexicon.jsonl",
-        "./data/public/corpus.jsonl",
-        "./data/public/cultural_knowledge.jsonl",
-        "./data/public/translation.jsonl",
-        "https://raw.githubusercontent.com/sudan-ai-lab/sudanese-language-repository/main/data/public/lexicon.jsonl",
-        "https://raw.githubusercontent.com/sudan-ai-lab/sudanese-language-repository/main/data/public/corpus.jsonl",
-        "https://raw.githubusercontent.com/sudan-ai-lab/sudanese-language-repository/main/data/public/cultural_knowledge.jsonl",
-        "https://raw.githubusercontent.com/sudan-ai-lab/sudanese-language-repository/main/data/public/translation.jsonl"
+      const badge = document.getElementById("statusBadge");
+      if (badge) badge.textContent = "جاري جلب البيانات...";
+
+      const files = [
+        "lexicon.jsonl",
+        "lexicon_batch_07_08.jsonl",
+        "seed_entries.jsonl",
+        "corpus.jsonl",
+        "cultural_knowledge.jsonl",
+        "translation.jsonl"
       ];
+
+      const sources = [
+        ...files.map(f => `../data/public/${f}`),
+        ...files.map(f => `./data/public/${f}`),
+        ...files.map(f => `https://raw.githubusercontent.com/sudan-ai-lab/sudanese-language-repository/main/data/public/${f}`)
+      ];
+
       const loaded = [];
+      const seenIds = new Set();
+
       for (const url of sources) {
         try {
-          const res = await fetch(url);
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 5000);
+          const res = await fetch(url, { signal: controller.signal });
+          clearTimeout(timer);
           if (!res.ok) continue;
           const txt = await res.text();
           for (const line of txt.split("\n")) {
             const clean = line.trim();
-            if (clean) loaded.push(JSON.parse(clean));
+            if (!clean) continue;
+            const item = JSON.parse(clean);
+            const key = item.id || JSON.stringify(item);
+            if (!seenIds.has(key)) {
+              seenIds.add(key);
+              loaded.push(item);
+            }
+          }
+          if (loaded.length > 0 && badge) {
+            badge.textContent = `${loaded.length} سجل...`;
           }
         } catch (_) {}
       }
+
       if (loaded.length > 0) {
         records = loaded;
-        document.getElementById("statusBadge").textContent = `${records.length} سجل`;
-      } else {
-        document.getElementById("statusBadge").textContent = `تجريبي (${records.length})`;
+        if (badge) badge.textContent = `${records.length} سجل`;
+      } else if (badge) {
+        badge.textContent = `تجريبي (${records.length})`;
       }
     }
 
