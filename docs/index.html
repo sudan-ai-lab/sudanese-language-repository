@@ -3,161 +3,339 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>مساهمة المفردات السودانية التفاعلية — SLR</title>
+  <title>مستودع اللهجة السودانية — SLR</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
+    :root {
+      --bg: #080d16;
+      --surface: #101827;
+      --surface-2: #172236;
+      --line: rgba(226, 232, 240, 0.12);
+      --ink: #f8fafc;
+      --muted: #94a3b8;
+      --gold: #eab308;
+      --green: #16a34a;
+      --red: #dc2626;
+      --sky: #38bdf8;
+    }
+
     * { box-sizing: border-box; }
+
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, Tahoma, Arial, sans-serif;
-      background: #0f172a;
-      color: #f8fafc;
-      padding: 16px;
+      font-family: "IBM Plex Sans Arabic", system-ui, sans-serif;
+      color: var(--ink);
+      min-height: 100dvh;
+      padding: 18px 14px 40px;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 90% 5%, rgba(234, 179, 8, 0.12), transparent 36%),
+        radial-gradient(circle at 10% 15%, rgba(22, 163, 74, 0.11), transparent 38%),
+        linear-gradient(180deg, #0b1220 0%, var(--bg) 100%);
     }
+
     .wrap {
-      max-width: 740px;
+      max-width: 680px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
       gap: 14px;
     }
-    .top {
+
+    .card {
+      background: rgba(16, 24, 39, 0.92);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+    }
+
+    .hero-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .sd-flag {
+      width: 46px;
+      height: 30px;
+      border-radius: 5px;
+      overflow: hidden;
+      position: relative;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      flex: 0 0 auto;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+    }
+
+    .sd-flag .s-red { height: 10px; background: #d21034; }
+    .sd-flag .s-white { height: 10px; background: #ffffff; }
+    .sd-flag .s-black { height: 10px; background: #000000; }
+    .sd-flag .s-green {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 0;
+      height: 0;
+      border-top: 15px solid transparent;
+      border-bottom: 15px solid transparent;
+      border-right: 18px solid #007229;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+    }
+
+    .subtitle {
+      margin: 2px 0 0;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .badges {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      color: var(--gold);
+      border: 1px solid rgba(234, 179, 8, 0.25);
+    }
+
+    .badge.green {
+      color: #86efac;
+      border-color: rgba(34, 197, 94, 0.3);
+    }
+
+    .greeting {
+      background: linear-gradient(90deg, rgba(234, 179, 8, 0.12), rgba(22, 163, 74, 0.08));
+      border: 1px solid rgba(234, 179, 8, 0.22);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.88rem;
+      line-height: 1.55;
+    }
+
+    .chips {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+
+    .chips::-webkit-scrollbar { display: none; }
+
+    .chip {
+      flex: 0 0 auto;
+      background: var(--surface-2);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .chip.active {
+      background: rgba(234, 179, 8, 0.18);
+      border-color: var(--gold);
+      color: #fde047;
+      font-weight: 600;
+    }
+
+    .step-meta {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .q-box {
+      background: var(--surface-2);
+      border-right: 4px solid var(--gold);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 0.94rem;
+      line-height: 1.65;
+    }
+
+    .preview-box {
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 0.88rem;
+      line-height: 1.75;
+    }
+
+    input {
+      width: 100%;
+      background: #090e18;
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 11px 13px;
+      font-family: inherit;
+      font-size: 0.94rem;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: var(--gold);
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
       flex-wrap: wrap;
     }
-    h1 { margin: 0; font-size: 1.2rem; }
-    .badges { display: flex; gap: 8px; flex-wrap: wrap; }
-    .badge {
-      background: #1e293b;
-      border: 1px solid #334155;
-      color: #38bdf8;
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 0.8rem;
-    }
-    .badge.green { color: #86efac; border-color: #166534; }
-    .box {
-      background: #1e293b;
-      border: 1px solid #334155;
-      border-radius: 12px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .chips { display: flex; gap: 8px; flex-wrap: wrap; }
-    .chip {
-      background: #0f172a;
-      color: #e2e8f0;
-      border: 1px solid #475569;
-      border-radius: 999px;
-      padding: 6px 12px;
-      font-size: 0.84rem;
-      cursor: pointer;
-    }
-    .chip:hover, .chip.active {
-      border-color: #38bdf8;
-      color: #38bdf8;
-    }
-    .bubble-bot {
-      background: #0f172a;
-      border-right: 4px solid #38bdf8;
-      padding: 11px 13px;
-      border-radius: 8px;
-      line-height: 1.65;
-      font-size: 0.96rem;
-    }
-    .summary-card {
-      background: #0f172a;
-      border: 1px solid #475569;
-      border-radius: 10px;
-      padding: 12px;
-      line-height: 1.75;
-      font-size: 0.92rem;
-    }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; }
-    input {
-      flex: 1;
-      min-width: 170px;
-      background: #0f172a;
-      color: #f8fafc;
-      border: 1px solid #475569;
-      border-radius: 8px;
-      padding: 10px 12px;
-      font-size: 0.95rem;
-    }
+
     button {
-      background: #38bdf8;
-      color: #0f172a;
       border: 0;
-      border-radius: 8px;
+      border-radius: 10px;
       padding: 10px 14px;
+      font-family: inherit;
       font-weight: 700;
+      font-size: 0.86rem;
       cursor: pointer;
-      font-size: 0.9rem;
     }
-    button.alt { background: #22c55e; color: #052e16; }
-    button.sec { background: #334155; color: #f8fafc; }
-    .status { font-size: 0.88rem; min-height: 20px; }
+
+    .btn-gold {
+      background: var(--gold);
+      color: #141105;
+      flex: 1;
+    }
+
+    .btn-green {
+      background: var(--green);
+      color: #ffffff;
+      flex: 1;
+    }
+
+    .btn-ghost {
+      background: var(--surface-2);
+      color: var(--ink);
+      border: 1px solid var(--line);
+    }
+
+    .result-item {
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-top: 8px;
+    }
+
+    .result-term {
+      font-weight: 700;
+      color: #fde047;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 0.84rem;
+      margin-top: 4px;
+    }
+
+    .status {
+      font-size: 0.84rem;
+      min-height: 20px;
+    }
+
     .ok { color: #86efac; }
     .err { color: #fca5a5; }
-    .card {
-      background: #0f172a;
-      border: 1px solid #334155;
-      border-radius: 10px;
-      padding: 10px 12px;
-    }
-    .term { font-weight: 700; color: #38bdf8; }
-    .muted { color: #94a3b8; font-size: 0.86rem; margin-top: 4px; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <div class="top">
-      <h1>مساهمة المفردات السودانية التفاعلية (SLR)</h1>
-      <div class="badges">
-        <span id="countBadge" class="badge">جاري التحميل...</span>
-        <span id="sessionBadge" class="badge green">أضفت اليوم: 0</span>
+    <section class="card">
+      <div class="hero-top">
+        <div class="brand-group">
+          <div class="sd-flag" aria-label="علم السودان">
+            <div class="s-red"></div>
+            <div class="s-white"></div>
+            <div class="s-black"></div>
+            <div class="s-green"></div>
+          </div>
+          <div>
+            <h1>مستودع اللهجة السودانية — SLR</h1>
+            <p class="subtitle">توثيق وتطوير مفردات اللهجة السودانية بمشاركة المجتمع</p>
+          </div>
+        </div>
+        <div class="badges">
+          <span id="countBadge" class="badge">جاري التحميل...</span>
+          <span id="sessionBadge" class="badge green">أضفت اليوم: 0</span>
+        </div>
       </div>
-    </div>
 
-    <div class="box">
+      <div class="greeting">
+        <strong>حبابك عشرة!</strong> شاركنا بكلمة أو عبارة سودانية — نوضح معناها ووقتها في حوار بسيط ومفلتر.
+      </div>
+
       <div class="row">
-        <input id="searchInput" type="text" placeholder="ابحث عن كلمة في القاموس قبل إضافتها..." />
-        <button id="clearSearchBtn" class="sec" type="button">مسح</button>
+        <input id="searchInput" type="search" placeholder="ابحث عن كلمة قبل إضافتها..." />
+        <button id="clearSearchBtn" class="btn-ghost" type="button">مسح</button>
       </div>
       <div id="searchResults"></div>
-    </div>
+    </section>
 
-    <div class="box">
+    <section class="card">
       <div class="chips" id="topicChips">
-        <button class="chip active" type="button" data-topic="عام" data-prompt="اكتب كلمة أو عبارة سودانية تحب يشاركها الناس:">كلمة عامة</button>
-        <button class="chip" type="button" data-topic="ترحيب ومجاملة" data-prompt="لما تقابل ضيف أو عزيز في السودان، شنو الكلمة أو العبارة الحلوة اللي بتقولها؟">ترحيب ومجاملة</button>
-        <button class="chip" type="button" data-topic="أكل ومطبخ" data-prompt="اكتب كلمة سودانية بتتقال في الأكل أو المطبخ أو الضيافة:">أكل ومطبخ</button>
-        <button class="chip" type="button" data-topic="مواقف يومية" data-prompt="اكتب كلمة أو عبارة بتسمعها كتير في الشارع أو السوق أو المواصلات:">مواقف يومية</button>
-        <button class="chip" type="button" data-topic="تراث وأمثال" data-prompt="اكتب كلمة قديمة أو تعبير تراثي سوداني تخشى يندثر:">تراث وأمثال</button>
+        <button class="chip active" type="button" data-topic="عام" data-prompt="اكتب الكلمة أو العبارة السودانية التي تريد إضافتها:">كلمة عامة</button>
+        <button class="chip" type="button" data-topic="ترحيب ومجاملة" data-prompt="اكتب كلمة أو عبارة ترحيب ومجاملة سودانية:">ترحيب ومجاملة</button>
+        <button class="chip" type="button" data-topic="أكل ومطبخ" data-prompt="اكتب كلمة مرتبطة بالأكل أو المطبخ أو الضيافة السودانية:">أكل ومطبخ</button>
+        <button class="chip" type="button" data-topic="مواقف يومية" data-prompt="اكتب كلمة أو عبارة تُستخدم في المواقف اليومية:">مواقف يومية</button>
+        <button class="chip" type="button" data-topic="تراث وأمثال" data-prompt="اكتب كلمة تراثية أو مثلاً سودانياً:">تراث وأمثال</button>
       </div>
 
-      <div id="questionBubble" class="bubble-bot"></div>
-      <div id="stepPreview" class="summary-card" style="display:none;"></div>
+      <div class="step-meta">
+        <span id="stepCounter">الخطوة 1 من 4</span>
+        <span id="selectedTopicLabel">التصنيف: عام</span>
+      </div>
+
+      <div id="questionBubble" class="q-box"></div>
+      <div id="stepPreview" class="preview-box" style="display:none;"></div>
 
       <div id="answerRow" class="row">
         <input id="answerInput" type="text" placeholder="اكتب إجابتك هنا..." />
-        <button id="nextBtn" type="button">التالي</button>
-        <button id="restartBtn" class="sec" type="button">ابدأ من جديد</button>
+        <button id="nextBtn" class="btn-gold" type="button">التالي</button>
+        <button id="restartBtn" class="btn-ghost" type="button">إعادة</button>
       </div>
 
       <div id="finalActions" class="row" style="display:none;">
-        <button id="saveRepoLocalBtn" class="alt" type="button">حفظ في القاموس</button>
-        <button id="sendIssueBtn" type="button">إرسال للمستودع (Issue)</button>
-        <button id="shareBtn" class="sec" type="button">نسخ ملخص للمشاركة</button>
-        <button id="editAgainBtn" class="sec" type="button">تعديل</button>
+        <button id="saveRepoLocalBtn" class="btn-green" type="button">حفظ في القاموس</button>
+        <button id="sendIssueBtn" class="btn-gold" type="button">إرسال للمستودع</button>
+        <button id="shareBtn" class="btn-ghost" type="button">مشاركة</button>
+        <button id="editAgainBtn" class="btn-ghost" type="button">تعديل</button>
       </div>
 
       <div id="filterMsg" class="status"></div>
-    </div>
+    </section>
   </div>
 
   <script>
@@ -169,12 +347,12 @@
     let savedWords = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
     let sessionAdded = 0;
     let selectedTopic = "عام";
-    let firstQuestion = "اكتب كلمة أو عبارة سودانية تحب يشاركها الناس:";
+    let firstQuestion = "اكتب الكلمة أو العبارة السودانية التي تريد إضافتها:";
 
     const followUps = [
-      { key: "meaning", q: "دي معناها شنو؟ اشرحها ببساطة كأنك تشرحها لشخص أول مرة يسمعها.", ph: "اكتب المعنى أو الشرح..." },
-      { key: "usage", q: "وبتستخدم في شنو؟ (متى أو في أي موقف الناس بتقولها؟)", ph: "مثال: عند التحية، أو عند المزاح، أو في المطبخ..." },
-      { key: "example", q: "أعطِ مثالاً في جملة سودانية طبيعية (اختياري — اضغط التالي للتخطي).", ph: "مثال في جملة..." }
+      { key: "meaning", q: "دي معناها شنو؟ اشرحها ببساطة ووضوح.", ph: "اكتب المعنى أو الشرح..." },
+      { key: "usage", q: "وبتستخدم في شنو؟ (متى أو في أي موقف تُقال؟)", ph: "مثال: عند التحية، أو الضيافة، أو المزاح..." },
+      { key: "example", q: "أعطِ مثالاً في جملة سودانية (اختياري — اضغط التالي للتخطي).", ph: "مثال في جملة..." }
     ];
 
     let stepIndex = 0;
@@ -193,7 +371,7 @@
     }
 
     function updateBadges() {
-      document.getElementById("countBadge").textContent = `${allWords().length} كلمة (${savedWords.length} مضافة)`;
+      document.getElementById("countBadge").textContent = `${allWords().length} كلمة`;
       document.getElementById("sessionBadge").textContent = `أضفت اليوم: ${sessionAdded}`;
     }
 
@@ -208,7 +386,7 @@
         if (val.length < 2) return { ok: false, msg: "الفلتر: الكلمة قصيرة جداً، اكتب حرفين على الأقل." };
         const dup = allWords().some(w => normKey(w.term || w.word || "") === normKey(val));
         if (dup) return { ok: false, msg: "الفلتر: هذه الكلمة موجودة مسبقاً في القاموس." };
-        return { ok: true, val, msg: "تمام، تم قبول الكلمة." };
+        return { ok: true, val, msg: "تم قبول الكلمة." };
       }
       if (key === "meaning") {
         if (val.length < 3) return { ok: false, msg: "الفلتر: اكتب معنى أوضح (3 أحرف على الأقل)." };
@@ -226,13 +404,17 @@
     }
 
     function renderStep() {
+      const totalSteps = followUps.length + 1;
+      document.getElementById("selectedTopicLabel").textContent = `التصنيف: ${selectedTopic}`;
       const previewEl = document.getElementById("stepPreview");
       const answerRow = document.getElementById("answerRow");
       const finalActions = document.getElementById("finalActions");
       const bubble = document.getElementById("questionBubble");
       const inp = document.getElementById("answerInput");
+      const counter = document.getElementById("stepCounter");
 
       if (stepIndex <= followUps.length) {
+        counter.textContent = `الخطوة ${stepIndex + 1} من ${totalSteps}`;
         answerRow.style.display = "flex";
         finalActions.style.display = "none";
         previewEl.style.display = "none";
@@ -242,9 +424,10 @@
         inp.value = draft[st.key] || "";
         inp.focus();
       } else {
+        counter.textContent = "المراجعة النهائية";
         answerRow.style.display = "none";
         finalActions.style.display = "flex";
-        bubble.textContent = "جاهز! راجع الكلمة بعد الفلترة واحفظها أو أرسلها للمستودع:";
+        bubble.textContent = "راجع بيانات الكلمة بعد الفلترة قبل الحفظ أو الإرسال للمستودع:";
         previewEl.style.display = "block";
         previewEl.innerHTML = `
           <div><strong>التصنيف:</strong> ${escapeHtml(selectedTopic)}</div>
@@ -273,12 +456,12 @@
         normKey(`${w.term || ""} ${w.word || ""} ${w.meaning || ""} ${w.usage || ""} ${w.example || ""}`).includes(q)
       );
       if (!hits.length) {
-        box.innerHTML = `<div class="muted">ما لقينا "${escapeHtml(document.getElementById("searchInput").value)}" في القاموس — يمكنك إضافتها بالأسفل.</div>`;
+        box.innerHTML = `<div class="muted">لم يتم العثور على "${escapeHtml(document.getElementById("searchInput").value)}" — يمكنك إضافتها بالأسفل.</div>`;
         return;
       }
       box.innerHTML = hits.slice(0, 5).map(w => `
-        <div class="card">
-          <div class="term">${escapeHtml(w.term || w.word || "")}</div>
+        <div class="result-item">
+          <div class="result-term">${escapeHtml(w.term || w.word || "")}</div>
           <div>${escapeHtml(w.meaning || "")}</div>
           ${w.usage ? `<div class="muted">الاستخدام: ${escapeHtml(w.usage)}</div>` : ""}
           ${w.example ? `<div class="muted">مثال: ${escapeHtml(w.example)}</div>` : ""}
@@ -305,7 +488,7 @@
         document.querySelectorAll("#topicChips .chip").forEach(c => c.classList.remove("active"));
         chip.classList.add("active");
         selectedTopic = chip.dataset.topic || "عام";
-        firstQuestion = chip.dataset.prompt || "اكتب كلمة أو عبارة سودانية:";
+        firstQuestion = chip.dataset.prompt || "اكتب الكلمة أو العبارة السودانية التي تريد إضافتها:";
         if (stepIndex === 0) renderStep();
       });
     }
@@ -348,7 +531,7 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(savedWords.slice(0, 300)));
       sessionAdded += 1;
       updateBadges();
-      setFeedback(`تم حفظ "${rec.term}" في القاموس! شكراً لمساهمتك.`);
+      setFeedback(`تم حفظ "${rec.term}" في القاموس بنجاح.`);
       draft = { term: "", meaning: "", usage: "", example: "" };
       stepIndex = 0;
       renderStep();
@@ -358,7 +541,7 @@
       const text = `كلمة سودانية: ${draft.term}\nمعناها: ${draft.meaning}\nتستخدم في: ${draft.usage}${draft.example ? `\nمثال: ${draft.example}` : ""}`;
       try {
         await navigator.clipboard.writeText(text);
-        setFeedback("تم نسخ ملخص الكلمة لمشاركته مع الآخرين.");
+        setFeedback("تم نسخ ملخص الكلمة للمشاركة.");
       } catch (_) {
         setFeedback("تعذر النسخ التلقائي؛ يمكنك نسخ النص من المعاينة.");
       }
