@@ -1,0 +1,51 @@
+name: Suggest New Sudanese Arabic Entry
+description: Propose a verified word, expression, or cultural entry for SLR
+title: "[Entry]: "
+labels: ["data-submission"]
+body:
+  - type: input
+    id: term
+    attributes:
+      label: Sudanese Arabic Word or Sentence
+      placeholder: مثال: حبابك عشرة
+    validations:
+      required: true
+  - type: textarea
+    id: meaning
+    attributes:
+      label: Meaning / Translation (Arabic or English)
+      placeholder: شرح المعنى والسياق الذي تُستخدم فيه الكلمة أو الجملة
+    validations:
+      required: true
+  - type: dropdown
+    id: region
+    attributes:
+      label: Region Label
+      options:
+        - sudan_general
+        - central_sudan
+        - northern_sudan
+        - gezira
+        - eastern_sudan
+        - kordofan
+        - darfur
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: Module
+      options:
+        - lexicon
+        - corpus
+        - cultural_knowledge
+        - translation
+    validations:
+      required: true
+  - type: checkboxes
+    id: license
+    attributes:
+      label: License Agreement
+      options:
+        - label: I confirm this entry is authentic and agree to license it under CC-BY-SA-4.0.
+          required: true

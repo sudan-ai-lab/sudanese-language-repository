@@ -1,14 +1,15 @@
-name: SLR CI
+name: SLR Data & Pipeline Validation
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ main ]
   pull_request:
-    branches: [ "main" ]
+    branches: [ main ]
 
 jobs:
-  test:
+  validate:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -16,26 +17,43 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.11"
+
+      - name: Validate JSONL structure and required fields
+        run: |
+          python3 - << 'PY'
+          import json
+          from pathlib import Path
+
+          public_dir = Path("data/public")
+          allowed_regions = {
+              "sudan_general", "central_sudan", "northern_sudan",
+              "gezira", "eastern_sudan", "kordofan", "darfur"
+          }
+          allowed_modules = {"lexicon", "corpus", "cultural_knowledge", "translation"}
+          seen_ids = set()
+          total = 0
+
+          for path in sorted(public_dir.glob("*.jsonl")):
+              with path.open("r", encoding="utf-8") as f:
+                  for line_no, line in enumerate(f, 1):
+                      line = line.strip()
+                      if not line:
+                          continue
+                      rec = json.loads(line)
+                      total += 1
+                      rec_id = rec.get("id")
+                      assert rec_id, f"Missing id in {path}:{line_no}"
+                      assert rec_id not in seen_ids, f"Duplicate id '{rec_id}' in {path}:{line_no}"
+                      seen_ids.add(rec_id)
+                      assert rec.get("region_label") in allowed_regions, f"Invalid region in {path}:{line_no}"
+                      assert rec.get("module") in allowed_modules, f"Invalid module in {path}:{line_no}"
+
+          print(f"Validated {total} public records successfully.")
+          PY
 
       - name: Run unit tests
         run: PYTHONPATH=. python3 -m unittest discover -s tests -v
 
-      - name: Validate public JSONL files
-        run: |
-          python3 -c '
-          import json, glob
-          for path in sorted(glob.glob("data/public/*.jsonl")):
-              seen_ids = set()
-              with open(path, encoding="utf-8") as f:
-                  for lineno, line in enumerate(f, 1):
-                      line = line.strip()
-                      if not line:
-                          continue
-                      obj = json.loads(line)
-                      eid = obj.get("id")
-                      assert eid, f"Missing id in {path}:{lineno}"
-                      assert eid not in seen_ids, f"Duplicate id {eid} in {path}:{lineno}"
-                      seen_ids.add(eid)
-              print(f"Validated {path}: {len(seen_ids)} unique entries")
-          '
+      - name: Verify CSV export
+        run: PYTHONPATH=. python3 scripts/export_to_csv.py --public-dir data/public --output /tmp/slr_check.csv
