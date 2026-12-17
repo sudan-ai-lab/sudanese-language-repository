@@ -5,128 +5,192 @@ import re
 from pathlib import Path
 
 PUBLIC_DIR = Path("data/public")
-OUT_DIR = Path("data/processed")
-OUT_DIR.mkdir(parents=True, exist_ok=True)
+PROCESSED_DIR = Path("data/processed")
+PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
 
-DERIVED_PATTERN = re.compile(r"(\s*\([^)]+\)|\s*\[[^\]]+\]|\s*—\s*.+)$")
-
-
-def norm(text: str) -> str:
-    return " ".join(str(text or "").split()).strip().lower()
+RELATIONS_FILE = PROCESSED_DIR / "lexical_relations.jsonl"
+TRAIN_FILE = PROCESSED_DIR / "sft_train.jsonl"
+VAL_FILE = PROCESSED_DIR / "sft_val.jsonl"
 
 
-def is_derived_term(term: str) -> bool:
-    return bool(DERIVED_PATTERN.search(str(term or "").strip()))
+def normalize_term(text: str) -> str:
+    text = str(text or "")
+    text = re.sub(r"[\u064B-\u065F\u0670]", "", text)
+    text = re.sub(r"[إأآا]", "ا", text)
+    text = text.replace("ى", "ي").replace("ة", "ه")
+    return " ".join(text.split()).strip().lower()
 
 
-def build_qa_pair(row: dict) -> tuple[str, str]:
-    term = str(row.get("term") or row.get("word") or "").strip()
-    meaning = str(row.get("meaning") or "").strip()
-    usage = str(row.get("usage") or "").strip()
-    topic = str(row.get("topic") or "عام").strip()
-    example = str(row.get("example") or "").strip()
-
-    digest = hashlib.md5(norm(term).encode("utf-8")).hexdigest()
-    variant = int(digest[:4], 16) % 4
-
-    if variant == 0:
-        instruction = f"ما معنى الكلمة أو العبارة السودانية «{term}»؟ وكيف تُستخدم في الكلام؟"
-        parts = [f"معنى «{term}» في اللهجة السودانية: {meaning}."]
-        if usage:
-            parts.append(f"موضع الاستخدام: {usage}.")
-        if example:
-            parts.append(f"مثال سوداني: «{example}».")
-    elif variant == 1:
-        instruction = f"اشرح باختصار دلالة «{term}» ضمن مجال ({topic}) في اللهجة السودانية مع مثال."
-        parts = [f"في سياق ({topic})، تشير «{term}» إلى: {meaning}."]
-        if example:
-            parts.append(f"مثال من الحديث اليومي: «{example}».")
-        if usage:
-            parts.append(f"وتُقال عادةً {usage}.")
-    elif variant == 2:
-        instruction = f"كيف يوظف السودانيون تعبير «{term}» في حياتهم اليومية؟"
-        parts = [f"يُستخدم تعبير «{term}» للدلالة على {meaning}."]
-        if usage:
-            parts.append(f"السياق الشائع: {usage}.")
-        if example:
-            parts.append(f"كقولهم: «{example}».")
-    else:
-        instruction = f"أعطني تعريفاً واضحاً ومثالاً عملياً للمفردة السودانية: {term}"
-        parts = [f"التعريف: {meaning}."]
-        if usage:
-            parts.append(f"الاستخدام: {usage}.")
-        if example:
-            parts.append(f"المثال: «{example}».")
-
-    return instruction, "\n".join(parts)
-
-
-def main():
+def load_entries() -> list[dict]:
+    entries = []
     seen = set()
-    records = []
-    core_count = 0
-    derived_count = 0
-
     for path in sorted(PUBLIC_DIR.glob("*.jsonl")):
         for line in path.read_text(encoding="utf-8").splitlines():
             if not line.strip():
                 continue
             try:
-                obj = json.loads(line)
+                row = json.loads(line)
             except Exception:
                 continue
-
-            term = str(obj.get("term") or obj.get("word") or "").strip()
-            meaning = str(obj.get("meaning") or "").strip()
+            term = str(row.get("term") or row.get("word") or "").strip()
+            meaning = str(row.get("meaning") or "").strip()
             if not term or not meaning:
                 continue
-
-            key = norm(term)
-            if key in seen:
+            key = normalize_term(term)
+            if not key or key in seen:
                 continue
             seen.add(key)
 
-            if is_derived_term(term):
-                derived_count += 1
-            else:
-                core_count += 1
+            rec_id = str(row.get("id") or "").strip()
+            usage = str(row.get("usage") or "").strip()
+            topic = str(row.get("topic") or "عام").strip()
+            example = str(row.get("example") or "").strip()
+            is_derived = bool(row.get("is_derived", False)) or ("slr-var" in rec_id or "var" in rec_id)
 
-            instruction, output = build_qa_pair(obj)
-            records.append({
-                "id": obj.get("id", ""),
+            entries.append({
+                "id": rec_id or f"slr-{len(entries)+1:05d}",
                 "term": term,
-                "topic": obj.get("topic", "عام"),
-                "is_derived": is_derived_term(term),
-                "instruction": instruction,
-                "output": output,
-                "messages": [
-                    {"role": "user", "content": instruction},
-                    {"role": "assistant", "content": output},
-                ],
+                "norm_term": key,
+                "meaning": meaning,
+                "usage": usage,
+                "topic": topic,
+                "example": example,
+                "is_derived": is_derived,
             })
+    return entries
+
+
+def load_relations() -> dict[str, list[dict]]:
+    rel_map: dict[str, list[dict]] = {}
+    if not RELATIONS_FILE.exists():
+        return rel_map
+    for line in RELATIONS_FILE.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except Exception:
+            continue
+        key = normalize_term(row.get("term") or "")
+        related = row.get("related") or []
+        if key and isinstance(related, list) and related:
+            rel_map[key] = related
+    return rel_map
+
+
+def build_single_sample(entry: dict) -> dict:
+    term = entry["term"]
+    meaning = entry["meaning"]
+    usage = entry["usage"] or "في الحديث السوداني اليومي"
+    topic = entry["topic"]
+    example = entry["example"]
+
+    digest = hashlib.md5(f"{entry['id']}:{term}".encode("utf-8")).hexdigest()
+    variant = int(digest[:4], 16) % 4
+
+    if variant == 0:
+        instruction = f"ما معنى الكلمة أو العبارة السودانية «{term}»؟ وكيف تُستخدم في الكلام؟"
+    elif variant == 1:
+        instruction = f"اشرح دلالة التعبير السوداني «{term}» في مجال ({topic}) وأعطِ مثالاً واقعياً."
+    elif variant == 2:
+        instruction = f"متى يستعمل السودانيون عبارة «{term}» وما المقصود بها؟"
+    else:
+        instruction = f"عرّف المفردة أو المثل السوداني «{term}» ووضّح سياق استعماله."
+
+    lines = [
+        f"معنى «{term}» في اللهجة السودانية: {meaning}.",
+        f"موضع الاستخدام: {usage}.",
+    ]
+    if example:
+        lines.append(f"مثال سوداني: «{example}».")
+
+    output = "\n".join(lines)
+    return {
+        "id": entry["id"],
+        "term": term,
+        "topic": topic,
+        "sample_type": "definition_usage",
+        "is_derived": entry["is_derived"],
+        "instruction": instruction,
+        "output": output,
+        "messages": [
+            {"role": "user", "content": instruction},
+            {"role": "assistant", "content": output},
+        ],
+    }
+
+
+def build_relational_sample(entry: dict, by_norm: dict[str, dict], rel_list: list[dict]) -> dict | None:
+    for rel_item in rel_list:
+        other_norm = normalize_term(rel_item.get("term") or "")
+        other = by_norm.get(other_norm)
+        if not other or other["norm_term"] == entry["norm_term"]:
+            continue
+
+        term_a = entry["term"]
+        term_b = other["term"]
+        instruction = (
+            f"ما العلاقة الدلالية أو السياقية بين التعبير السوداني «{term_a}» "
+            f"والتعبير السوداني «{term_b}»؟ وكيف يتشابهان أو يختلفان في الاستعمال؟"
+        )
+        output = (
+            f"يتقارب التعبيران السودانيان «{term_a}» و«{term_b}» ضمن مجال «{entry['topic']}» من حيث الدلالة العامة أو السياق.\n"
+            f"• «{term_a}»: يعني ({entry['meaning']})، ويُستخدم {entry['usage'] or 'في السياقات اليومية'}.\n"
+            f"• «{term_b}»: يعني ({other['meaning']})، ويُستخدم {other['usage'] or 'في السياقات اليومية'}."
+        )
+        return {
+            "id": f"{entry['id']}--rel--{other['id']}",
+            "term": f"{term_a} | {term_b}",
+            "topic": entry["topic"],
+            "sample_type": "lexical_relation",
+            "is_derived": entry["is_derived"] or other["is_derived"],
+            "instruction": instruction,
+            "output": output,
+            "messages": [
+                {"role": "user", "content": instruction},
+                {"role": "assistant", "content": output},
+            ],
+        }
+    return None
+
+
+def main():
+    entries = load_entries()
+    rel_map = load_relations()
+    by_norm = {e["norm_term"]: e for e in entries}
+
+    samples = []
+    rel_count = 0
+    for entry in entries:
+        samples.append(build_single_sample(entry))
+        rel_list = rel_map.get(entry["norm_term"])
+        if rel_list:
+            rel_sample = build_relational_sample(entry, by_norm, rel_list)
+            if rel_sample:
+                samples.append(rel_sample)
+                rel_count += 1
 
     rng = random.Random(42)
-    rng.shuffle(records)
+    rng.shuffle(samples)
 
-    val_size = max(1, int(len(records) * 0.10))
-    val_records = records[:val_size]
-    train_records = records[val_size:]
+    val_size = max(1, int(len(samples) * 0.10))
+    val_samples = samples[:val_size]
+    train_samples = samples[val_size:]
 
-    train_path = OUT_DIR / "sft_train.jsonl"
-    val_path = OUT_DIR / "sft_val.jsonl"
+    with TRAIN_FILE.open("w", encoding="utf-8") as f:
+        for s in train_samples:
+            f.write(json.dumps(s, ensure_ascii=False) + "\n")
 
-    train_path.write_text(
-        "\n".join(json.dumps(r, ensure_ascii=False) for r in train_records) + "\n",
-        encoding="utf-8",
-    )
-    val_path.write_text(
-        "\n".join(json.dumps(r, ensure_ascii=False) for r in val_records) + "\n",
-        encoding="utf-8",
-    )
+    with VAL_FILE.open("w", encoding="utf-8") as f:
+        for s in val_samples:
+            f.write(json.dumps(s, ensure_ascii=False) + "\n")
 
-    print(f"إجمالي العينات الفريدة الجاهزة لـ SFT: {len(records)}")
-    print(f"المفردات الأساسية المستقلة: {core_count} | الصيغ السياقية الموسّعة: {derived_count}")
-    print(f"التدريب (sft_train.jsonl): {len(train_records)} | التحقق (sft_val.jsonl): {len(val_records)}")
+    core_count = sum(1 for e in entries if not e["is_derived"])
+    derived_count = sum(1 for e in entries if e["is_derived"])
+
+    print(f"إجمالي المدخلات الفريدة: {len(entries)} (أساسية مستقلة: {core_count} | سياقية موسّعة: {derived_count})")
+    print(f"عينات العلاقات الدلالية المولّدة: {rel_count}")
+    print(f"إجمالي عينات SFT النهائية: {len(samples)} | التدريب: {len(train_samples)} | التحقق: {len(val_samples)}")
 
 
 if __name__ == "__main__":
