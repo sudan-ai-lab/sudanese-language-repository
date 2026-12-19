@@ -42,7 +42,7 @@ PYTHONPATH=. python3 scripts/import_to_postgres.py --data-dir data/public --outp
 
 ## Repository Snapshot (Auto-Synced)
 
-- **Raw entries (`data/public/community_words.jsonl`):** 20,711 rows | **Unique normalized:** 20,662 (includes heritage batches: 224 rows with `era`, `usage_status`, `origin`, `regions`, `modern_equivalents`, and `era_confidence`).
+- **Raw entries (`data/public/community_words.jsonl`):** 20,711 rows | **Unique normalized:** 20,662 (deduplicated; includes 224 heritage rows with `era`, `usage_status`, `origin`, `regions`, `modern_equivalents`, and `era_confidence`).
 - **Audit tooling (`slr_audit.py`):** Validates JSONL schemas, `era`/`usage_status` enums, normalized duplicates, and warns on heritage rows missing `example` or `modern_equivalents`.
 - **Lexical relations (`data/processed/lexical_relations.jsonl`):** 7,042 rows.
 - **SFT dataset (`data/processed/`):** 27,695 total samples (24,926 `sft_train.jsonl`, 2,769 `sft_val.jsonl`).
