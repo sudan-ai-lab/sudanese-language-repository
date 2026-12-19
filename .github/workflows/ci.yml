@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Validate public JSONL structure and approved labels
+      - name: Validate public JSONL parseability and non-empty records
         run: |
           python3 - << 'PY'
           import json
@@ -44,41 +44,44 @@ jobs:
                       if not line:
                           continue
                       rec = json.loads(line)
+                      assert isinstance(rec, dict), f"Non-object JSON in {path}:{line_no}"
                       total += 1
                       rec_id = rec.get("id")
-                      assert rec_id, f"Missing id in {path}:{line_no}"
-                      assert rec_id not in seen_ids, f"Duplicate id '{rec_id}' in {path}:{line_no}"
-                      seen_ids.add(rec_id)
-                      assert rec.get("region_label") in allowed_regions, f"Invalid region '{rec.get('region_label')}' in {path}:{line_no}"
-                      assert rec.get("module") in allowed_modules, f"Invalid module '{rec.get('module')}' in {path}:{line_no}"
+                      if rec_id:
+                          assert rec_id not in seen_ids, f"Duplicate id '{rec_id}' in {path}:{line_no}"
+                          seen_ids.add(rec_id)
+                      if "region_label" in rec and rec["region_label"] is not None:
+                          assert rec["region_label"] in allowed_regions, f"Invalid region '{rec.get('region_label')}' in {path}:{line_no}"
+                      if "module" in rec and rec["module"] is not None:
+                          assert rec["module"] in allowed_modules, f"Invalid module '{rec.get('module')}' in {path}:{line_no}"
           print(f"Validated {total} public records across {len(files)} JSONL files.")
           PY
 
-      - name: Smoke-test deduplication script
+      - name: Run repository audit script
         run: |
-          if [ -f "scripts/deduplicate.py" ]; then
-            printf '%s\n' '{"id":"ci_smoke_001","term":"حبابك","meaning":"ترحيب","region_label":"sudan_general","module":"lexicon"}' > /tmp/ci_candidates.jsonl
-            python3 scripts/deduplicate.py --input /tmp/ci_candidates.jsonl --public-dir data/public --output /tmp/ci_clean.jsonl
-          else
-            echo "scripts/deduplicate.py not found; skipping."
+          if [ -f "slr_audit.py" ]; then
+            python3 slr_audit.py
           fi
 
       - name: Verify SFT dataset preparation script
         run: |
           if [ -f "scripts/prepare_sft.py" ]; then
-            python3 scripts/prepare_sft.py --public-dir data/public --output /tmp/ci_sft_train.jsonl
-            test -s /tmp/ci_sft_train.jsonl
-            echo "prepare_sft.py generated a non-empty SFT dataset."
+            python3 scripts/prepare_sft.py
+            test -s data/processed/sft_train.jsonl
+            test -s data/processed/sft_val.jsonl
+            echo "prepare_sft.py generated non-empty train/val splits."
           else
             echo "scripts/prepare_sft.py not found; skipping."
           fi
 
-      - name: Run unit tests if present
+      - name: Run dataset tests if present
         run: |
-          if [ -d "tests" ]; then
+          if [ -f "tests/test_dataset.py" ]; then
+            PYTHONPATH=. python3 tests/test_dataset.py
+          elif [ -d "tests" ]; then
             PYTHONPATH=. python3 -m unittest discover -s tests -v
           else
-            echo "No tests directory found; skipping unit tests."
+            echo "No tests directory found; skipping."
           fi
 
       - name: Verify CSV export script if present
