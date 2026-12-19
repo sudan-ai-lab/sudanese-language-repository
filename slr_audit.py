@@ -1,35 +1,82 @@
 import json
+import re
+from collections import Counter, defaultdict
 from pathlib import Path
-from collections import Counter
+
+ALLOWED_ERA = {"archaic", "heritage", "transitional", "modern", "unknown"}
+ALLOWED_STATUS = {"obsolete", "rare", "declining", "active", "regional_active"}
+
+
+def norm(text: str) -> str:
+    text = re.sub(r"[\u064B-\u065F\u0670]", "", str(text or ""))
+    text = re.sub(r"[إأآا]", "ا", text).replace("ى", "ي").replace("ة", "ه")
+    return " ".join(text.split()).strip().lower()
+
 
 for path in sorted(Path("data/public").glob("*.jsonl")):
     keys = Counter()
     samples = []
+    era_counts = Counter()
+    status_counts = Counter()
+    invalid_era = []
+    invalid_status = []
+    norm_items = defaultdict(list)
+    total_rows = 0
+    parse_errors = 0
 
     with path.open(encoding="utf-8") as f:
-        for line in f:
+        for line_no, line in enumerate(f, 1):
             if not line.strip():
                 continue
             try:
                 item = json.loads(line)
-                if isinstance(item, dict):
-                    keys.update(item.keys())
-                    if len(samples) < 2:
-                        samples.append(item)
             except Exception:
+                parse_errors += 1
                 continue
+
+            if not isinstance(item, dict):
+                continue
+
+            total_rows += 1
+            keys.update(item.keys())
+            if len(samples) < 2:
+                samples.append(item)
+
+            term = item.get("term") or item.get("word") or ""
+            key_norm = norm(term)
+            if key_norm:
+                norm_items[key_norm].append((line_no, item.get("id", ""), str(term)))
+
+            has_heritage_meta = any(
+                k in item for k in ("era", "usage_status", "origin", "regions", "era_confidence")
+            )
+            if has_heritage_meta or "era" in item:
+                era = item.get("era")
+                if era in ALLOWED_ERA:
+                    era_counts[era] += 1
+                else:
+                    invalid_era.append((line_no, item.get("id", ""), era))
+
+            if has_heritage_meta or "usage_status" in item:
+                status = item.get("usage_status")
+                if status in ALLOWED_STATUS:
+                    status_counts[status] += 1
+                else:
+                    invalid_status.append((line_no, item.get("id", ""), status))
+
+    duplicates = {k: v for k, v in norm_items.items() if len(v) > 1}
 
     print("\n" + "=" * 50)
     print("FILE:", path.name)
+    print(f"ROWS: {total_rows} | UNIQUE_NORM: {len(norm_items)} | DUP_GROUPS: {len(duplicates)} | PARSE_ERRORS: {parse_errors}")
     print("FIELDS:", dict(keys))
+    print("ERA_COUNTS:", dict(era_counts))
+    print("USAGE_STATUS_COUNTS:", dict(status_counts))
 
-    for i, sample in enumerate(samples, 1):
-        print(f"\nSAMPLE {i}:")
-        print(json.dumps(sample, ensure_ascii=False, indent=2))
-
-for filename in [
-    ".gitignore",
-    ".github/workflows/ci.yml"
-]:
-    print("\n===== " + filename + " =====")
-    print(Path(filename).read_text(encoding="utf-8"))
+    if invalid_era:
+        print(f"INVALID_ERA ({len(invalid_era)}):", invalid_era[:5])
+    if invalid_status:
+        print(f"INVALID_STATUS ({len(invalid_status)}):", invalid_status[:5])
+    if duplicates:
+        sample_dups = list(duplicates.items())[:5]
+        print("DUP_SAMPLES:", [(k, [x[1] or x[2] for x in v]) for k, v in sample_dups])
