@@ -39,3 +39,9 @@ PYTHONPATH=. python3 scripts/import_to_postgres.py --data-dir data/public --outp
 4. تشغيل اختبارات الوحدة
 الترخيص
 ​البيانات العامة في هذا المستودع خاضعة لرخصة CC-BY-SA-4.0 ما لم يُنص على خلاف ذلك في السجل نفسه.
+
+## Repository Snapshot (Auto-Synced)
+
+- **Unique normalized entries (`data/public/community_words.jsonl`):** 20,483 (including heritage batches with `era`, `usage_status`, `origin`, `regions`, `modern_equivalents`, and `era_confidence`).
+- **Lexical relations (`data/processed/lexical_relations.jsonl`):** 7,042 rows.
+- **SFT dataset (`data/processed/`):** 27,516 total samples (24,765 `sft_train.jsonl`: 18,419 `definition_usage` + 6,346 `lexical_relation`; 2,751 `sft_val.jsonl`).
