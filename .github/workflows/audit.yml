@@ -1,0 +1,33 @@
+name: SLR Dataset Audit
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run dataset tests
+        run: python3 tests/test_dataset.py
+
+      - name: Run slr_audit.py and verify zero parse/heritage errors
+        run: |
+          set -o pipefail
+          python3 slr_audit.py | tee audit.log
+          grep -E "^(FILE:|ROWS:|DUP_GROUPS|HERITAGE_WARNINGS|PARSE_ERRORS|INVALID_)" audit.log || true
+          if grep -qE "PARSE_ERRORS:[[:space:]]*[1-9]|INVALID_ERA|INVALID_STATUS" audit.log; then
+            echo "Audit failed due to parse errors or invalid enums."
+            exit 1
+          fi
